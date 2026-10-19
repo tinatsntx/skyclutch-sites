@@ -24,6 +24,7 @@ async function api(db, {
   raw,
   now = NOW,
   owner = 'owner@example.test',
+  metricsSince,
   origin,
   contentType = 'application/json',
   extraHeaders = {},
@@ -42,6 +43,7 @@ async function api(db, {
   const request = new Request(`https://skyclutch.test${path}`, {method, headers, body});
   const env = {DB: db};
   if (owner !== null) env.OWNER_EMAIL = owner;
+  if (metricsSince !== undefined) env.METRICS_SINCE = metricsSince;
   const response = await handle(request, env, {now});
   const text = await response.text();
   responseBodies.push(text);
@@ -441,6 +443,49 @@ test('retention applies owner access and computes second-match, day-1, and day-7
   assert.deepEqual(result.data.cohorts.map(cohort => cohort.day), ['2026-01-01', '2026-01-09']);
   assert.deepEqual(result.data.cohorts[0].secondMatch, {eligible: 2, hit: 1, rate: 0.5, target: 0.6, pass: false});
   assert.deepEqual(result.data.cohorts[1].d1, {eligible: 0, hit: 0, rate: null, target: 0.3, pass: null});
+}));
+
+test('METRICS_SINCE leaves out players first seen before the cutoff without deleting data', async t => usingDb(t, async db => {
+  const jan = d => Date.UTC(2026, 0, d, 12);
+  let i = 0;
+  const ev = (type, ts, sessionId, anonId) => ({id: `since_${++i}`.padEnd(8, '0'), type, ts, sessionId, anonId});
+  // anon_T01 is test traffic from Jan 1 that comes back on Jan 9; anon_P01 is a real player from Jan 8.
+  await api(db, {path: '/api/events', method: 'POST', now: jan(7), json: [
+    ev('session_start', jan(1), 'session_T1', 'anon_T01'), ev('match_start', jan(1), 'session_T1', 'anon_T01')]});
+  await api(db, {path: '/api/events', method: 'POST', now: jan(9), json: [
+    ev('session_start', jan(8), 'session_P1', 'anon_P01'), ev('match_start', jan(8), 'session_P1', 'anon_P01'),
+    ev('match_start', jan(8), 'session_P1', 'anon_P01'), ev('session_start', jan(9), 'session_P2', 'anon_P01'),
+    ev('session_start', jan(9), 'session_T2', 'anon_T01')]});
+  const retention = metricsSince => api(db, {path: '/api/admin/retention', email: 'owner@example.test', now: jan(12), metricsSince});
+
+  let r = await retention(undefined);
+  assert.equal(r.data.since, null);
+  assert.equal(r.data.newPlayers, 2);
+
+  for (const cutoff of ['2026-01-05', '2026-01-08T00:00:00Z', '2026-01-08T09:00:00+05:00']) {
+    r = await retention(cutoff);
+    assert.equal(r.response.status, 200);
+    assert.equal(r.data.newPlayers, 1, cutoff);
+    assert.equal(r.data.sinceError, undefined);
+    assert.deepEqual(r.data.secondMatch, {eligible: 1, hit: 1, rate: 1, target: 0.6, pass: true});
+    assert.deepEqual(r.data.d1, {eligible: 1, hit: 1, rate: 1, target: 0.3, pass: true});
+    assert.deepEqual(r.data.cohorts.map(c => c.day), ['2026-01-08']);
+  }
+  assert.equal((await retention('2026-01-05')).data.since, '2026-01-05T00:00:00.000Z');
+
+  for (const bad of ['2026-02-30', '2026-01-08T00:00:00', 'yesterday']) {
+    r = await retention(bad);
+    assert.equal(r.response.status, 200);
+    assert.equal(r.data.since, null);
+    assert.equal(r.data.sinceError, 'invalid');
+    assert.equal(r.data.newPlayers, 2, bad);
+  }
+  r = await retention('   ');
+  assert.equal(r.data.since, null);
+  assert.equal(r.data.sinceError, undefined);
+
+  const kept = await db.prepare('SELECT COUNT(*) AS n FROM events').first();
+  assert.equal(kept.n, 7);
 }));
 
 test('version data cannot become an email storage side channel', async t => usingDb(t, async db => {

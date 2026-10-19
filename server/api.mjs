@@ -254,10 +254,21 @@ async function events(db, hash, input, now, request) {
   return {accepted, duplicates: input.length - accepted};
 }
 
-async function retention(db, now) {
+// METRICS_SINCE: 'YYYY-MM-DD' (midnight UTC) or an ISO timestamp with Z or an offset.
+// Players first seen before it are left out of retention; their data is kept.
+function metricsSince(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return {since: null};
+  const value = raw.trim();
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(value) ? (validDate(value) ? Date.parse(value + 'T00:00:00Z') : NaN)
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) ? Date.parse(value) : NaN;
+  return Number.isFinite(ms) ? {since: ms} : {since: null, error: 'invalid'};
+}
+
+async function retention(db, now, env) {
+  const cutoff = metricsSince(env.METRICS_SINCE);
   // Return only cohort aggregates, never the event history or individual visitors.
   const rows = await all(db, `WITH
-    people AS (SELECT anon_id, MIN(day) AS first_day FROM events GROUP BY anon_id),
+    people AS (SELECT anon_id, MIN(day) AS first_day FROM events GROUP BY anon_id HAVING MIN(ts) >= ?),
     sessions AS (SELECT anon_id,session_id,ROW_NUMBER() OVER
       (PARTITION BY anon_id ORDER BY ts,received_at,id) AS rn FROM events WHERE type = 'session_start'),
     days AS (SELECT DISTINCT anon_id,day FROM events),
@@ -276,14 +287,16 @@ async function retention(db, now) {
     SELECT first_day AS day,COUNT(*) AS n,SUM(second) AS second,
       SUM(eligible1) AS eligible1,SUM(eligible7) AS eligible7,
       SUM(eligible1 * hit1) AS hit1,SUM(eligible7 * hit7) AS hit7
-    FROM flags GROUP BY first_day ORDER BY first_day`, dateAt(now), dateAt(now));
+    FROM flags GROUP BY first_day ORDER BY first_day`, cutoff.since ?? 0, dateAt(now), dateAt(now));
   const metric = (eligible, hit, target) => ({eligible, hit, rate: eligible ? hit / eligible : null,
     target, pass: eligible ? hit / eligible >= target : null});
   const metrics = row => ({newPlayers: row.n, secondMatch: metric(row.n, row.second, 0.6),
     d1: metric(row.eligible1, row.hit1, 0.3), d7: metric(row.eligible7, row.hit7, 0.07)});
   const totals = {n: 0, second: 0, eligible1: 0, eligible7: 0, hit1: 0, hit7: 0};
   for (const row of rows) for (const key of Object.keys(totals)) totals[key] += row[key];
-  return {asOf: new Date(now).toISOString(), ...metrics(totals),
+  return {asOf: new Date(now).toISOString(),
+    since: cutoff.since === null ? null : new Date(cutoff.since).toISOString(), ...(cutoff.error ? {sinceError: cutoff.error} : {}),
+    ...metrics(totals),
     cohorts: rows.map(row => ({day: row.day, ...metrics(row)}))};
 }
 
@@ -304,7 +317,7 @@ export async function handle(request, env, opts = {}) {
     if (route === '/api/daily') { const date = dateAt(now); return json({date, seed: S.dailySeed(date)}); }
     if (route === '/api/admin/retention') {
       if (!isOwner(request, env)) fail(403, 'forbidden');
-      return json(await retention(env.DB, now));
+      return json(await retention(env.DB, now, env));
     }
     const hash = await identity(request);
     if (route === '/api/events') return json(await events(env.DB, hash, await body(request), now, request));

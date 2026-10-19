@@ -37,6 +37,9 @@
       content.replaceChildren();
       element('h1', 'Skyclutch retention', content);
       element('p', data.newPlayers + ' new players · As of ' + data.asOf, content);
+      element('p', data.sinceError ? 'METRICS_SINCE is not a valid date, so everyone is counted. Use YYYY-MM-DD or an ISO timestamp ending in Z.'
+        : data.since ? 'Counting players first seen since ' + data.since + ' (METRICS_SINCE).'
+        : 'Counting everyone, including test visits. Set METRICS_SINCE to start the count.', content).className = data.sinceError ? 'fail' : '';
       const cards = element('div', undefined, content); cards.className = 'cards';
       for (const [key, label] of labels) {
         const metric = data[key], card = element('article', undefined, cards);

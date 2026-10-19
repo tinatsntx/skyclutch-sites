@@ -19,6 +19,7 @@ authorized deployment.
 | Hosted schema | `drizzle/0000_initial.sql` plus `drizzle/meta/_journal.json`; Sites packages and applies migrations during deployment |
 | R2 | Not used |
 | Owner secret | Set `OWNER_EMAIL` in the site's Settings; never put its value in source or prompts |
+| Metrics cutoff | Optional `METRICS_SINCE` in the site's Settings (`YYYY-MM-DD` UTC, or an ISO timestamp ending in `Z`). Retention counts only players first seen on or after it; earlier data is kept. Blank counts everyone |
 | Sign-in | `/signin-with-chatgpt` and `/signout-with-chatgpt`, handled by Sites |
 
 For this fresh Sites database, use the initial migration, which matches the full
@@ -94,7 +95,8 @@ from a request to check compatibility or save a version.
 
 ## After launch
 
-Watch `/admin.html`. Stop rules: at least 60% start a second match in their
+Before sharing with players, set `METRICS_SINCE` to the share date so smoke-test
+visits don't count; `/admin.html` states which cutoff is in effect. Then watch `/admin.html`. Stop rules: at least 60% start a second match in their
 first session, at least 30% return on day 1, and at least 7% on day 7.
 If they miss, stop; do not build multiplayer.
 
