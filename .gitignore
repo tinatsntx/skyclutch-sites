@@ -5,3 +5,5 @@ tests/out/
 node_modules/
 .wrangler/
 __pycache__/
+dist/
+outputs/

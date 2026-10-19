@@ -2,7 +2,9 @@
   "name": "skyclutch-sites",
   "private": true,
   "scripts": {
+    "build": "node scripts/build-sites.mjs",
     "dev": "node server/dev.mjs",
-    "test:api": "node --test tests/api_test.mjs"
+    "test:api": "node --test tests/api_test.mjs",
+    "test:worker": "node --test tests/worker_test.mjs"
   }
 }

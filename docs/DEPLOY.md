@@ -1,46 +1,102 @@
 # Deploying Skyclutch to ChatGPT Sites
 
-Deploys happen in the **ChatGPT desktop app** (open **sites**, start from this local project) or in a Codex/ChatGPT app session using `@Sites`. Codex CLI can't do this step. **Every deployment URL is production**, so save a version for review first.
+Use Sites in a ChatGPT/Codex app session with the Sites tools available.
+**Every deployment URL is production.** Saving a version is separate from
+deploying it. A saved version does not provide a running review environment;
+use the local build for pre-deployment checks. Hosted checks require a separately
+authorized deployment.
 
-## What Sites needs to know
+## Project configuration
 
 | Item | Value |
 |---|---|
-| Static files | `game/` (`index.html` is the game, `admin.html` the owner stats page, `shared.js` the shared rules) |
-| Server entry | `server/worker.mjs`, a Workers-style module worker: `/api/*` → `server/api.mjs`, everything else → static assets (`env.ASSETS`) |
-| Database | D1, binding name **`DB`**. Schema: `server/schema.sql`, then `server/migrations/001-public-hardening.sql` |
-| R2 | not used |
-| Secret | `OWNER_EMAIL` = Tina's ChatGPT sign-in email. Set it in the site's **Settings** (More actions → Settings), never in code or `.openai/hosting.json` |
-| Sign-in | links already point at `/signin-with-chatgpt` and `/signout-with-chatgpt` |
-| Dependencies | none |
+| Assets | `game/index.html`, `game/admin.html`, `game/shared.js` |
+| Build | `node scripts/build-sites.mjs` (or `npm run build`); no dependencies |
+| Artifact | `dist/server/index.js` and `dist/.openai/hosting.json` |
+| Server source | `server/worker.mjs`: `/api/*` goes to `server/api.mjs`; other requests use assets |
+| Asset serving | Build embeds the three assets byte for byte and supplies the existing Worker's `ASSETS` interface |
+| Database | D1, logical binding **DB** in `.openai/hosting.json` |
+| Hosted schema | `drizzle/0000_initial.sql` plus `drizzle/meta/_journal.json`; Sites packages and applies migrations during deployment |
+| R2 | Not used |
+| Owner secret | Set `OWNER_EMAIL` in the site's Settings; never put its value in source or prompts |
+| Sign-in | `/signin-with-chatgpt` and `/signout-with-chatgpt`, handled by Sites |
 
-## Step 1: compatibility check and a review version (no deploy)
+For this fresh Sites database, use the initial migration, which matches the full
+current `server/schema.sql`. Do **not** then apply
+`server/migrations/001-public-hardening.sql`: it upgrades an older database and
+would add duplicate columns. See `server/README.md` for legacy upgrades.
+Do not edit an applied migration; append a new one for future schema changes.
 
-Paste into the ChatGPT desktop app, in sites, with this folder open:
+## Step 1: local checks and a saved version (no deployment)
 
-> Check whether this project is compatible with sites and make any required changes. The game is static files in `game/`, and the backend is a Workers-style module worker at `server/worker.mjs` that uses a D1 database bound as `DB` (schema in `server/schema.sql`, then `server/migrations/001-public-hardening.sql`). It has no npm dependencies. Keep the server logic in `server/api.mjs` and `game/shared.js` unchanged unless the runtime requires it, and tell me exactly what you changed and why. Don't deploy. Save a version without deploying so I can review it.
+Run:
 
-Then, in the site's Settings, add the secret `OWNER_EMAIL`.
+```text
+node scripts/build-sites.mjs
+npm run test:worker
+npm run test:api
+python tests/client_net.py
+python tests/e2e.py
+```
 
-## Step 2: check the saved version before going public
+After any gameplay change also run `python tests/stress.py 300`.
+The Worker tests verify byte-identical assets, API routing, private-file exclusion,
+and fresh-schema compatibility. Local identity headers simulate the Sites edge;
+they do **not** prove that the hosted edge strips forged headers.
 
-1. Play as a guest: the menu, a quick match and the daily challenge all work, and results show score and XP.
-2. Sign in with ChatGPT: a `Pilot-…` callsign appears and your email is never shown. Pick a word callsign, play a daily, and check you're on the daily leaderboard.
-3. Open `/admin.html` signed in as the owner: you see the three stop-rule numbers. Signed out, or as anyone else, it says "Owner only."
-4. **Identity header test (blocker if it fails).** From a signed-out browser, send a request that carries a fake identity header and confirm the server ignores it:
+Prompt:
+
+> Check this project's Sites Worker build and make only required compatibility fixes. Reuse the project_id in `.openai/hosting.json`, with D1 bound as DB. Run the documented local checks. Preserve gameplay and API rules. Package the Worker output and the fresh-database migration in `drizzle/`. Don't deploy or change access. Save a version without deploying. Obtain my explicit OK before committing or pushing source as required by AGENTS.md.
+
+The Sites workflow requires committing and pushing the exact source snapshot to
+the Site's source repository before saving a version. Keep the existing blank
+author email convention. Never opt into publication on push for a save-only run.
+Record the saved version ID and full source SHA. Saving does not apply hosted
+migrations or establish that hosted sign-in works.
+
+Then add `OWNER_EMAIL` through the site's Settings.
+
+## Step 2: hosted checks after separately authorized deployment
+
+These checks require a running deployment. A private deployment requires
+authentication: its signed-out redirect or denial cannot prove anonymous behavior
+on a public Site. Do not mark the public identity test passed until an anonymous
+request actually reaches the public API. Do not share with players before it passes.
+
+1. Guest play: menu, quick match, daily challenge, results, score and local XP work.
+   Verify backend failure does not prevent guest play.
+2. Sign in with ChatGPT: only a `Pilot-...` callsign appears, never the email.
+   Pick a word callsign, play a daily, and verify the leaderboard.
+3. Owner: `/admin.html` shows the three retention metrics. Other players receive
+   "Owner only" and the retention API rejects their requests.
+4. **Public identity header test (launch blocker).** With no cookies, bearer
+   token, or other authentication, run:
+
+   ```text
+   curl -i -H "oai-authenticated-user-email: someone@example.test" https://<deployment-url>/api/me
    ```
-   curl -s -H "oai-authenticated-user-email: someone@example.test" https://<review-url>/api/me
-   ```
-   It must return `{"signedIn":false}`. If it returns a profile, Sites isn't stripping client headers, and anyone could pose as anyone (including the owner). Stop and report it.
-5. Ask Sites whether `cf-connecting-ip` (or `x-forwarded-for`) reaches the server. Without it, the per-network event quota is off. The per-player and per-session quotas still apply.
 
-## Step 3: deploy publicly
+   The API must return HTTP 200 and `{"signedIn":false}`. A sign-in page,
+   redirect, or edge denial is inconclusive. If it returns a profile, stop:
+   the edge is accepting forged identity and visitors could impersonate the owner.
+5. Confirm trustworthy `cf-connecting-ip` or `x-forwarded-for` reaches the Worker.
+   Without it, per-network event quotas are off; per-player and per-session
+   quotas still apply. Do not log or store raw IPs to perform this check.
 
-> Deploy the reviewed version of this site. Set the audience to anyone on the internet. Give me the deployment URL.
+## Step 3: public deployment (requires Tina's explicit OK)
 
-Public publishing must be enabled for the workspace; if it isn't, Sites will say so.
+> Deploy the saved version we reviewed. Set the audience to anyone on the internet. Give me the deployment URL. Run the hosted checks before sharing with players, and report anything that remains unverified.
+
+Public publishing must be enabled for the workspace. A private test deployment
+also requires explicit approval and does not substitute for the public identity
+check. Deployment and access changes are separate actions; do not infer approval
+from a request to check compatibility or save a version.
 
 ## After launch
 
-- Watch `/admin.html`. Stop rules: ≥ 60% start a second match in their first session, ≥ 30% return on day 1, ≥ 7% on day 7. If they miss, stop; don't build multiplayer.
-- Known limit: the game runs in the browser, so a determined cheater can still submit a plausible fake result. Server tickets, real-time checks and per-match caps make that slow and bounded, not impossible.
+Watch `/admin.html`. Stop rules: at least 60% start a second match in their
+first session, at least 30% return on day 1, and at least 7% on day 7.
+If they miss, stop; do not build multiplayer.
+
+Known limit: a determined cheater can submit a plausible fake result. Server
+tickets, elapsed-time checks and per-match caps slow and bound this behavior.
