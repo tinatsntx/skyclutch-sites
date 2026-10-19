@@ -1,0 +1,8 @@
+{
+  "name": "skyclutch-sites",
+  "private": true,
+  "scripts": {
+    "dev": "node server/dev.mjs",
+    "test:api": "node --test tests/api_test.mjs"
+  }
+}

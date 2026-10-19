@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}body{margin:0}</style></head><body><title>Skyclutch</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap">
+<script>/* Google Fonts only over http(s): file:// makes zero network requests (fallback fonts are in the CSS stacks). */
+if(location.protocol!=='file:')[['preconnect','https://fonts.googleapis.com'],['preconnect','https://fonts.gstatic.com',1],['stylesheet','https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap']].forEach(([r,h,c])=>{const l=document.createElement('link');l.rel=r;l.href=h;if(c)l.crossOrigin='anonymous';document.head.appendChild(l);});
+</script>
 <style>
 /* Layout: full-bleed sky-island canvas; HUD pinned to the corners like a cockpit; menus float as dusk-sky cards.
    Deliberate single theme: the game world is always dusk over the void. */
@@ -129,6 +129,7 @@ body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px)
 .btn.primary{background:var(--egg);color:#2a1d04;border-color:var(--egg);box-shadow:0 4px 0 var(--egg-deep)}
 .btn.primary:active{transform:translateY(2px);box-shadow:0 2px 0 var(--egg-deep)}
 .record{font-size:12px;color:var(--ink-dim);margin:0}
+.privacy{font-size:11px;opacity:.75;margin-top:6px}
 .place{font-family:var(--f-display);font-size:clamp(40px,10vw,64px);line-height:1;margin:0;color:var(--egg)}
 .place.lose{color:var(--ink)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
@@ -142,6 +143,29 @@ body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px)
 .standings .n{font-variant-numeric:tabular-nums;color:var(--ink-dim);font-weight:700}
 .standings .e{color:var(--ink-dim);font-variant-numeric:tabular-nums;font-size:13px}
 .standings .m{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn small{display:block;font-family:var(--f-body);font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.75;margin-top:2px}
+.lnk{background:none;border:0;padding:0;color:var(--egg);font-weight:700;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.prof{display:grid;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(244,239,228,.05);border:1px solid rgba(244,239,228,.12);font-size:13px;min-width:0}
+.prof .row,.prog .row{flex-wrap:wrap}
+.pname{font-weight:700;font-size:15px;min-width:0;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plinks{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.pform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pform select{flex:1 1 104px;min-width:0;font:inherit;font-size:13px;color:var(--ink);background:#14213b;border:1px solid rgba(244,239,228,.25);border-radius:7px;padding:5px 6px}
+.pform select#pNum{flex:0 0 auto}.pform #pMsg{flex-basis:100%}
+.pform button,.tabs button{background:rgba(244,239,228,.1);border:1px solid rgba(244,239,228,.25);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:13px}
+.tabs{display:flex;gap:6px}.tabs button[aria-pressed="true"]{border-color:var(--egg);background:rgba(244,197,66,.16)}
+.cos{display:flex;gap:6px;flex-wrap:wrap}
+.cz{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid rgba(244,239,228,.2);background:rgba(244,239,228,.05);font-size:12px;cursor:pointer;text-align:left}
+.cz i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(244,239,228,.4);flex:none}
+.cz[aria-pressed="true"]{border-color:var(--egg);background:rgba(244,197,66,.14)}
+.cz:disabled{opacity:.55;cursor:default}
+.board{margin:0;padding:0;list-style:none;display:grid;gap:3px;max-height:210px;overflow-y:auto;font-size:13px}
+.board li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:8px;padding:3px 6px;border-radius:6px}
+.board li.me{background:rgba(244,197,66,.12)}.board .n,.board .v{font-variant-numeric:tabular-nums;color:var(--ink-dim);font-weight:700}
+.board .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog{display:grid;gap:7px;padding:10px 12px;border-radius:10px;background:rgba(244,239,228,.06)}
+.prog .bar.xp,.prof .bar.xp{height:7px}
+.prog .big{font-family:var(--f-display);font-size:22px;color:var(--egg);font-variant-numeric:tabular-nums}
 @media (max-width:560px){.heroes{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:18px 16px}}
 @media (prefers-reduced-motion:reduce){.feed li{animation:none}.bar i{transition:none}}
 </style>
@@ -191,22 +215,39 @@ body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px)
 
 <section id="menu" class="overlay">
   <div class="card">
-    <div class="eyebrow">Prototype 0.2 · 4 teams of 2 · bots</div>
+    <div class="eyebrow"><span id="mVer">v</span> · 4 teams of 2 · bots</div>
     <h1 class="title">SKYCLUTCH</h1>
     <p class="tag">Pick a hero. Guard your tower. Loot up. Outlast the falling island.</p>
     <ul class="merge">
       <li><span class="chip hok"></span><div><b>Heroes and towers</b><span>Pick a hero with a skill and an ultimate, level up mid-match, and keep your team's nest tower standing. <em>From Honor of Kings.</em></span></div></li>
       <li><span class="chip ff"></span><div><b>Loot and the shrinking island</b><span>Crack crates for better blasters, vests and medkits, race for airdrops, and outrun the crumbling edge with your duo partner. <em>From Free Fire.</em></span></div></li>
-      <li><span class="chip egg"></span><div><b>Eggs are your team's lives</b><span>Every respawn spends one egg. Topple a rival tower to steal theirs.</span></div></li>
+      <li><span class="chip egg"></span><div><b>Eggs are your team's lives</b><span>Every respawn spends one egg. Topple a rival tower to crack one of their eggs and steal the rest.</span></div></li>
     </ul>
     <p class="pick-h" id="pickH">Choose your hero</p>
     <div class="heroes" id="heroPick" role="group" aria-labelledby="pickH"></div>
     <p class="controls" id="ctlText"><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> skill · <kbd>F</kbd> ultimate · <kbd>H</kbd> medkit · hold <kbd>R</kbd> to move your nest</p>
     <div class="btns">
       <button class="btn primary" id="btnPlay">Play</button>
+      <button class="btn" id="btnDaily">Daily challenge<small id="dDate"></small></button>
       <button class="btn" id="btnWatch">Watch bots</button>
     </div>
     <p class="record" id="record">Last team standing wins. If the final ground holds, the team with the most eggs wins.</p>
+    <p class="record" id="dailyLine"></p>
+    <p class="record privacy" id="privacy">Skyclutch keeps an anonymous player ID and match events to see whether players come back. Signing in adds a callsign and your scores to the leaderboards; your email is never shown. Made for players 13 and up.</p>
+    <div class="prof" id="prof">
+      <div class="row"><span class="pname" id="pName">Guest</span><span class="lv" id="pLv">Lv 1</span><div class="bar xp"><i id="pXp" style="width:0"></i></div><span class="lab" id="pXpT">0 XP</span></div>
+      <div class="plinks"><button class="lnk" id="btnProfile" type="button" aria-expanded="false">Profile</button><button class="lnk" id="btnBoard" type="button" aria-expanded="false">Leaderboard</button><a class="lnk" id="lnkSign" href="/signin-with-chatgpt" hidden>Sign in</a></div>
+      <div id="profPanel" hidden>
+        <form class="pform" id="pForm" hidden><select id="pAdj" aria-label="Callsign adjective"></select><select id="pNoun" aria-label="Callsign noun"></select><select id="pNum" aria-label="Callsign number"></select><button type="submit">Save callsign</button><span id="pMsg" role="status"></span></form>
+        <p class="pick-h">Nest skin</p><div class="cos" id="cosNest"></div>
+        <p class="pick-h">Trail</p><div class="cos" id="cosTrail"></div>
+      </div>
+      <div id="boardPanel" hidden>
+        <div class="tabs"><button id="tabDaily" type="button" aria-pressed="true">Daily</button><button id="tabAll" type="button" aria-pressed="false">All-time</button></div>
+        <p class="record" id="boardMsg" role="status"></p>
+        <ol class="board" id="boardList"></ol>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -221,9 +262,17 @@ body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px)
       <div><dt id="rS3l">Eggs stolen</dt><dd id="rS3">0</dd></div>
       <div><dt id="rS4l">Survived</dt><dd id="rS4">0:00</dd></div>
     </dl>
+    <div class="prog" id="rProg" hidden>
+      <div class="row"><span class="lab">Score</span><span class="big" id="rScore">0</span><span class="lab" id="rXpG"></span></div>
+      <div class="row"><span class="lv" id="rLv">Lv 1</span><div class="bar xp"><i id="rXp" style="width:0"></i></div><span class="lab" id="rXpT"></span></div>
+      <p class="record" id="rUnl" hidden></p>
+      <p class="record" id="rDaily" hidden></p>
+      <a class="lnk" id="rSign" href="/signin-with-chatgpt" hidden>Sign in to join today's leaderboard</a>
+    </div>
     <ol class="standings" id="rStand"></ol>
     <div class="btns">
       <button class="btn primary" id="rAgain">Play again</button>
+      <button class="btn" id="rMenu">Menu</button>
       <button class="btn" id="rWatch">Keep watching</button>
     </div>
   </div>
@@ -231,6 +280,7 @@ body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px)
 
 <div id="toast" class="toast" hidden></div>
 
+<script src="shared.js"></script>
 <script>
 (function(){
 'use strict';
@@ -276,7 +326,7 @@ function newGame(o){
     cx:(S-1)/2,cy:(S-1)/2,R:S/2-4,phaseDur:(C.match-C.grace)/PHASES.length,phaseDone:-1,
     nextEgg:15,nextCrate:20,headless:!!o.headless,humanId:o.human?0:-1,crateId:0,
     stats:{kills:0,towerKills:0,falls:0,steals:0,relocs:0,nestsLost:0,eggsLostToFall:0,outNoEggs:0,outNestFell:0,
-      eggsPicked:0,cratesOpened:0,dropsClaimed:0,towersDown:0,skills:0,ults:0,meds:0,stuckEvents:0},
+      eggsPicked:0,cratesOpened:0,dropsClaimed:0,towersDown:0,eggsCracked:0,skills:0,ults:0,meds:0,stuckEvents:0},
     aMark:new Int32Array(T),aClosed:new Int32Array(T),aG:new Float32Array(T),aPrev:new Int32Array(T),
     hN:new Int32Array(T*4),hK:new Float32Array(T*4),hLen:0,sid:0,pathRR:0,pathCalls:0,
     cS:Math.ceil(S/CH),fallQ:[],order:null};
@@ -509,7 +559,7 @@ function useSkill(g,p){
     if(!g.headless)trail(g,p.x,p.y,lx,ly,p.color);
     p.x=lx;p.y=ly;
   }else if(k==='mender'){
-    for(const q of g.players){if(q.team!==p.team||q.st!==0)continue;if(Math.hypot(q.x-p.x,q.y-p.y)<3.2){q.hp=Math.min(q.maxHp,q.hp+30*m);if(!g.headless)burst(g,q.x,q.y,'#8ad85b',6);}}
+    for(const q of g.players){if(q.team!==p.team||q.st!==0)continue;if(Math.hypot(q.x-p.x,q.y-p.y)<3.2){q.hp=Math.min(q.maxHp,q.hp+24*m);if(!g.headless)burst(g,q.x,q.y,'#8ad85b',6);}}
   }
   if(ok){p.cdSkill=C.skillCd;g.stats.skills++;if(p.id===g.humanId)sfx('place');else sfxAt(g,p.x,p.y,'place',0.4);}
 }
@@ -645,8 +695,9 @@ function updateShots(g,dt){
           if(att){att.towerDmg+=s.dmg;addXp(g,att,s.dmg/4);}
           if(!g.headless)burst(g,cx,cy-0.6,t.color,4);
           if(t.tower.hp<=0){t.tower.hp=0;g.stats.towersDown++;if(att)addXp(g,att,60);
-            feed(g,`Team ${t.name}'s tower fell${att?' to '+att.name:''}`,att?att.color:'#fff');
-            if(g.humanId>=0&&g.players[g.humanId].team===t.id)ui.toast('Your tower is down! Guard the eggs');
+            const cracked=t.nest.eggs>0;if(cracked){t.nest.eggs--;g.stats.eggsCracked++;}
+            feed(g,`Team ${t.name}'s tower fell${att?' to '+att.name:''}${cracked?' · an egg cracked':''}`,att?att.color:'#fff');
+            if(g.humanId>=0&&g.players[g.humanId].team===t.id)ui.toast(cracked?'Your tower is down and an egg cracked! Guard the rest':'Your tower is down! Guard the eggs');
             sfxAt(g,cx,cy,'fall',0.8);}
           alive=false;break;
         }
@@ -948,7 +999,7 @@ function floatText(g,x,y,text,color){if(g.headless)return;g.texts.push({x,y,text
 /* ================= view / rendering ================= */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false});
 const view={g:null,mode:'menu',followId:0,speed:1,cam:{x:30,y:30},U:40,dpr:1,W:0,H:0,sp:null,bg:null,clouds:[],rows:[],
-  miniT:0,hudT:0,feedV:-1,attractSwitch:0,resultsShown:false,time:0,mini:null,miniOff:null,miniImg:null,cache:new Map(),cacheG:null,cacheU:0};
+  miniT:0,hudT:0,feedV:-1,attractSwitch:0,resultsShown:false,time:0,mini:null,miniOff:null,miniImg:null,cache:new Map(),cacheG:null,cacheU:0,cos:null,trail:[]};
 function resize(){
   view.dpr=Math.min(2,window.devicePixelRatio||1);
   const w=window.innerWidth,h=window.innerHeight;
@@ -1098,6 +1149,11 @@ function render(g,time,dt){
     if(n.tx<x0-2||n.tx>x1+2||n.ty<y0-2||n.ty>y1+3)continue;
     drawNest(g,tm,ox+(n.tx+0.5)*U,oy+(n.ty+0.5)*U,U,time);
   }
+  if(view.cos&&view.cos.trail&&g.humanId>=0){const p=g.players[g.humanId],tr=view.trail;// cosmetic trail: render-only, reads player state, no rng
+    if(p.st===0&&p.fallT<=0&&(p.vx||p.vy)&&(!tr.length||time-tr[tr.length-1].t>0.03))tr.push({x:p.x,y:p.y,t:time});
+    while(tr.length&&(time-tr[0].t>0.45||tr.length>18))tr.shift();
+    ctx.fillStyle=view.cos.trail;for(const q of tr){const f=Math.max(0,1-(time-q.t)/0.45);ctx.globalAlpha=0.5*f;ctx.beginPath();ctx.arc(ox+q.x*U,oy+q.y*U-U*0.22,U*(0.05+0.15*f),0,TAU);ctx.fill();}
+    ctx.globalAlpha=1;}
   const rows=view.rows;for(let y=y0;y<=y1;y++)rows[y]=rows[y]?(rows[y].length=0,rows[y]):[];
   const put=(e,yv,xv)=>{const y=Math.floor(yv);if(y>=y0&&y<=y1&&xv>=x0-1&&xv<=x1+2)rows[y].push(e);};
   for(const e of g.eggs)put(e,e.y,e.x);
@@ -1144,10 +1200,10 @@ function render(g,time,dt){
   ctx.globalAlpha=1;
 }
 function drawNest(g,tm,cx,cy,U,time){
-  const n=tm.nest;
+  const n=tm.nest,skin=view.cos&&view.cos.nest&&g.humanId>=0&&g.players[g.humanId].team===tm.id?view.cos.nest:null;
   ctx.fillStyle='rgba(60,38,18,.55)';ctx.beginPath();ctx.ellipse(cx,cy,U*1.3,U*1.16,0,0,TAU);ctx.fill();
-  ctx.strokeStyle='#c49a5c';ctx.lineWidth=U*0.3;ctx.beginPath();ctx.ellipse(cx,cy,U*1.18,U*1.04,0,0,TAU);ctx.stroke();
-  ctx.strokeStyle='#8f6a37';ctx.lineWidth=Math.max(1.5,U*0.06);
+  ctx.strokeStyle=skin||'#c49a5c';ctx.lineWidth=U*0.3;ctx.beginPath();ctx.ellipse(cx,cy,U*1.18,U*1.04,0,0,TAU);ctx.stroke();
+  ctx.strokeStyle=skin?'rgba(20,12,4,.45)':'#8f6a37';ctx.lineWidth=Math.max(1.5,U*0.06);
   for(let k=0;k<18;k++){const a=k/18*TAU+0.2,r1=U*1.05,r2=U*1.32;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1*0.88);ctx.lineTo(cx+Math.cos(a+0.25)*r2,cy+Math.sin(a+0.25)*r2*0.88);ctx.stroke();}
   const eg=view.sp.egg,shown=Math.min(n.eggs,10);
   for(let k=0;k<shown;k++){const a=k/Math.max(1,shown)*TAU+0.4,r=U*0.72;
@@ -1331,6 +1387,7 @@ function humanCtl(g){
   c.relocate=!!(keys.KeyR||T.nest);
 }
 window.addEventListener('keydown',e=>{
+  if(e.target&&/^(INPUT|SELECT)$/.test(e.target.tagName))return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)&&view.mode!=='menu')e.preventDefault();
   keys[e.code]=true;
   const g=view.g;if(!g)return;
@@ -1374,10 +1431,152 @@ holdBtn('tbMed',()=>{input.med=true;});
 holdBtn('tbNest',()=>{input.touch.nest=true;},()=>{input.touch.nest=false;});
 
 /* ================= modes ================= */
-let career={wins:0,best:0,played:0},heroChoice='ranger';
+let career={wins:0,best:0,played:0,xp:0,matches:0,dailyDays:[]},heroChoice='ranger';
 try{const s=localStorage.getItem('skyclutch.career');if(s)career=Object.assign(career,JSON.parse(s));const h=localStorage.getItem('skyclutch.hero');if(h&&HEROES[h])heroChoice=h;}catch(e){}
 function saveCareer(){try{localStorage.setItem('skyclutch.career',JSON.stringify(career));}catch(e){}}
-function showRecord(){$('record').textContent=career.played?`Your record: ${career.played} played · ${career.wins} won · best finish #${career.best}`:'Last team standing wins. If the final ground holds, the team with the most eggs wins.';}
+function showRecord(){$('record').textContent=career.played?`Your record: ${career.played} played · ${career.wins} won · best finish #${career.best}`:'Last team standing wins. If the final ground holds, the team with the most eggs wins.';
+  const d=SS.utcDate(),r=dailyRec(),sd=NET.me&&NET.me.daily&&NET.me.daily.date===d?NET.me.daily:null;$('dDate').textContent=d+' UTC';
+  $('dailyLine').textContent=r&&r.date===d?`Today's daily: first score ${r.firstScore} · best ${r.best} · ${r.attempts} ${r.attempts===1?'try':'tries'}${sd&&sd.rank?` · rank #${sd.rank}`:''}`:sd&&sd.played?`Today's daily: counted score ${sd.score|0}${sd.rank?` · rank #${sd.rank}`:''}`:'Daily challenge: the same island for everyone today. Only the first daily run you start each day counts.';}
+
+/* ================= net layer, daily, progression (offline-first: file:// never touches the network) ================= */
+const SS=window.SkyShared;
+const ls={get(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+const ID_RE=/^[A-Za-z0-9_-]{8,64}$/;
+function rid(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(e){}let s='';for(let k=0;k<4;k++)s+=Math.random().toString(36).slice(2,10);return s.padEnd(16,'0').slice(0,32);}
+const NET={http:/^https?:$/.test(location.protocol),state:'off',me:null,session:rid(),anon:'',flushing:false};// state: off (file://) | wait | up | down
+NET.anon=(()=>{const a=ls.get('skyclutch.anon','');if(typeof a==='string'&&ID_RE.test(a))return a;const n=rid();ls.set('skyclutch.anon',n);return n;})();
+async function api(path,body,probe){
+  if(!NET.http||(!probe&&NET.state!=='up'))return null;
+  const ac=typeof AbortController==='function'?new AbortController():null,tm=setTimeout(()=>{if(ac)ac.abort();},4000),post=body!==undefined;
+  try{const r=await fetch(path,{method:post?'POST':'GET',headers:post?{'content-type':'application/json'}:undefined,body:post?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',signal:ac?ac.signal:undefined});
+    let data=null;try{data=await r.json();}catch(e){}return{ok:r.ok,status:r.status,data};}
+  catch(e){return null;}finally{clearTimeout(tm);}
+}
+const EVQ='skyclutch.events';
+function queue(){const q=ls.get(EVQ,[]);return Array.isArray(q)?q:[];}
+function track(type,props){const q=queue();q.push({id:rid(),type,ts:Date.now(),sessionId:NET.session,anonId:NET.anon,props:props||{}});if(q.length>500)q.splice(0,q.length-500);ls.set(EVQ,q);}
+const hasId=e=>!!e&&typeof e.id==='string';
+function unqueue(ids){const s=new Set(ids);ls.set(EVQ,queue().filter(e=>hasId(e)&&!s.has(e.id)));}// re-reads storage so another tab's events survive
+async function flush(){
+  if(NET.state!=='up'||NET.flushing)return;NET.flushing=true;
+  try{for(let k=0;k<10;k++){const b=queue().filter(hasId).slice(0,50);if(!b.length)break;const r=await api('/api/events',b);
+    if(!r)break;// offline: keep for later
+    if(r.ok||r.status===400||r.status===413||r.status===429)unqueue(b.map(e=>e.id));// acknowledged, or rejected and dropped so the queue can't stick
+    if(!r.ok)break;}}
+  finally{NET.flushing=false;}
+}
+function beacon(){// on hide: send, delete nothing (the server dedups by event id)
+  if(NET.state!=='up'||!navigator.sendBeacon)return;const q=queue().filter(hasId).slice(0,100);
+  for(let n=0;n<q.length;n+=50){try{if(!navigator.sendBeacon('/api/events',new Blob([JSON.stringify(q.slice(n,n+50))],{type:'application/json'})))break;}catch(e){break;}}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')beacon();});
+async function netBoot(){
+  track('session_start',{version:SS.VERSION});if(!NET.http)return;NET.state='wait';
+  const r=await api('/api/me',undefined,true);
+  if(r&&r.ok&&r.data&&typeof r.data.signedIn==='boolean'){NET.state='up';NET.me=r.data.signedIn?r.data:null;}else NET.state='down';
+  renderProfile();showRecord();if(!$('boardPanel').hidden)loadBoard();flush();
+}
+const safeName=s=>typeof s==='string'&&s&&s.indexOf('@')<0?s:'Pilot';
+function dailyRec(){const r=ls.get('skyclutch.daily',null);return r&&typeof r==='object'?r:null;}
+function noteDaily(date,score){let r=dailyRec();const first=!r||r.date!==date||!(r.attempts>0);
+  if(first)r={date,firstScore:score,best:score,attempts:1};else{r.attempts++;if(score>r.best)r.best=score;}ls.set('skyclutch.daily',r);return first;}
+function localStats(){return{level:SS.levelForXp(career.xp|0),wins:career.wins|0,matches:career.matches|0,dailyDays:Array.isArray(career.dailyDays)?career.dailyDays.length:0};}
+function prog(){const me=NET.me,base=SS.unlocksFor({});
+  if(me)return{xp:me.xp|0,owned:base.concat(Array.isArray(me.cosmetics)?me.cosmetics:[]),equipped:me.equipped};
+  return{xp:career.xp|0,owned:SS.unlocksFor(localStats()),equipped:career.equipped};}
+function equipped(){const p=prog(),own=new Set(p.owned),e=Object.assign({},SS.DEFAULT_EQUIPPED,p.equipped||{});
+  for(const k of ['nest','trail']){const c=SS.cosmetic(e[k]);if(!c||c.kind!==k||!own.has(c.id))e[k]=SS.DEFAULT_EQUIPPED[k];}return{nest:e.nest,trail:e.trail};}
+function lvlInfo(xp){const L=SS.levelForXp(xp),a=SS.xpForLevel(L),b=SS.xpForLevel(L+1),max=L>=SS.MAX_LEVEL;return{L,f:max?1:Math.max(0,Math.min(1,(xp-a)/(b-a))),txt:max?xp+' XP · max level':`${xp} / ${b} XP`};}
+function ruleText(r){const o=[];if(r.level)o.push('reach Lv '+r.level);if(r.wins)o.push(r.wins+(r.wins>1?' wins':' win'));if(r.dailyDays)o.push('dailies on '+r.dailyDays+' days');if(r.matches)o.push(r.matches+' matches');return o.join(', ');}
+function renderProfile(){
+  const me=NET.me,p=prog(),li=lvlInfo(p.xp),eq=equipped(),own=new Set(p.owned);
+  $('pName').textContent=me?safeName(me.callsign):'Guest';$('pLv').textContent='Lv '+li.L;$('pXp').style.width=(li.f*100).toFixed(1)+'%';$('pXpT').textContent=li.txt;
+  const sl=$('lnkSign');sl.hidden=NET.state!=='up';sl.textContent=me?'Sign out':'Sign in';sl.setAttribute('href',me?'/signout-with-chatgpt':'/signin-with-chatgpt');
+  $('pForm').hidden=!me;if(me&&!$('pForm').contains(document.activeElement))setCallSelects(me.callsign);
+  for(const kind of ['nest','trail']){const box=$(kind==='nest'?'cosNest':'cosTrail');box.innerHTML='';
+    for(const c of SS.COSMETICS){if(c.kind!==kind)continue;const has=own.has(c.id),b=document.createElement('button');b.type='button';b.className='cz';b.id='cos-'+c.id;b.disabled=!has;
+      b.setAttribute('aria-pressed',String(eq[kind]===c.id));const dot=document.createElement('i');dot.style.background=c.color||'transparent';
+      const t=document.createElement('span');t.textContent=has||!c.rule?c.name:`${c.name} · ${ruleText(c.rule)}`;b.append(dot,t);
+      if(has)b.addEventListener('click',()=>equip(kind,c.id));box.appendChild(b);}}
+}
+async function equip(kind,id){
+  const e=Object.assign(equipped(),{[kind]:id});if(!SS.validEquip(e,prog().owned))return;
+  if(!NET.me){career.equipped=e;saveCareer();renderProfile();return;}
+  const prev=NET.me.equipped;NET.me.equipped=e;renderProfile();
+  const r=await api('/api/profile',{equipped:e});
+  if(r&&r.ok&&r.data&&r.data.signedIn)NET.me=r.data;else{NET.me.equipped=prev;$('pMsg').textContent="Couldn't save that. Try again";}
+  renderProfile();
+}
+function buildCallSelects(){// callsigns come from curated word lists (no free text on a public build)
+  const fill=(id,first,vals)=>{const el=$(id);el.innerHTML='';for(const [v,t] of [['',first]].concat(vals.map(x=>[String(x),String(x)]))){const o=document.createElement('option');o.value=v;o.textContent=t;el.appendChild(o);}};
+  const nums=[];for(let n=2;n<=99;n++)nums.push(n);fill('pAdj','Adjective',SS.CALL_ADJ);fill('pNoun','Noun',SS.CALL_NOUN);fill('pNum','No number',nums);}
+function setCallSelects(cs){const w=typeof cs==='string'?cs.split(' '):[],ok=SS.validCallsign(cs)&&w.length>=2;
+  $('pAdj').value=ok?w[0]:'';$('pNoun').value=ok?w[1]:'';$('pNum').value=ok&&w[2]?w[2]:'';}
+async function saveCallsign(){
+  const a=$('pAdj').value,n=$('pNoun').value,k=$('pNum').value,v=a&&n?a+' '+n+(k?' '+k:''):'',m=$('pMsg');
+  if(!SS.validCallsign(v)){m.textContent='Pick an adjective and a noun';return;}
+  m.textContent='Saving…';const r=await api('/api/profile',{callsign:v});
+  if(!r){m.textContent='No connection. Try again later';return;}
+  if(r.status===409){m.textContent='That callsign is taken. Try adding a number.';return;}
+  if(!r.ok||!r.data||!r.data.signedIn){m.textContent="That callsign isn't allowed";return;}
+  NET.me=r.data;m.textContent='Saved';renderProfile();
+}
+let boardTab='daily',boardReq=0;
+async function loadBoard(tab){
+  if(tab)boardTab=tab;$('tabDaily').setAttribute('aria-pressed',String(boardTab==='daily'));$('tabAll').setAttribute('aria-pressed',String(boardTab==='all'));
+  const list=$('boardList'),msg=$('boardMsg'),req=++boardReq;list.innerHTML='';
+  if(NET.state!=='up'){msg.textContent=NET.state==='wait'?'Loading…':'Leaderboards need a connection.';return;}
+  msg.textContent='Loading…';const d=SS.utcDate();
+  const r=await api(boardTab==='daily'?'/api/leaderboard?board=daily&date='+d:'/api/leaderboard?board=all');if(req!==boardReq)return;
+  if(!r||!r.ok||!r.data||!Array.isArray(r.data.rows)){msg.textContent='Leaderboards need a connection.';return;}
+  const rows=r.data.rows,mine=r.data.me,val=x=>boardTab==='daily'?(x.score|0)+' pts':(x.xp|0)+' XP';
+  msg.textContent=rows.length?(boardTab==='daily'?`Daily ${d} · first run started counts`:'All-time XP'):(boardTab==='daily'?'No scores yet today. Be the first.':'No pilots yet.');
+  const add=(x,me)=>{const li=document.createElement('li');if(me)li.className='me';
+    const n=document.createElement('span');n.className='n';n.textContent='#'+(x.rank|0);const m=document.createElement('span');m.className='m';m.textContent=safeName(x.callsign);
+    const l=document.createElement('span');l.className='v';l.textContent='Lv '+(x.level|0);const v=document.createElement('span');v.className='v';v.textContent=val(x);li.append(n,m,l,v);list.appendChild(li);};
+  for(const x of rows.slice(0,50))add(x,!!mine&&x.rank===mine.rank);
+  if(mine&&!rows.some(x=>x.rank===mine.rank))add(mine,true);
+}
+function togglePanel(id,btn){const el=$(id),open=el.hidden;el.hidden=!open;$(btn).setAttribute('aria-expanded',String(open));if(open&&id==='boardPanel')loadBoard();if(open&&id==='profPanel')renderProfile();}
+function matchRecord(g,me,T){
+  const dur=T.out?Math.max(...T.members.map(id=>g.players[id].outT)):g.t;
+  const m={mode:g.mode||'quick',seed:g.seed,hero:me.hero.key,placement:T.place,eggs:me.banked,kills:me.kills,duration:+Math.min(dur,SS.CAPS.maxDuration).toFixed(1),version:SS.VERSION};
+  if(m.mode==='daily')m.date=g.date;return m;
+}
+function settleMatch(g,me,T,before){
+  const m=matchRecord(g,me,T),sc=SS.score(m),R={m,score:sc,firstLocal:m.mode==='daily'?noteDaily(m.date,sc):false,state:'local'};
+  track('match_end',{mode:m.mode,hero:m.hero,placement:m.placement,eggs:m.eggs,kills:m.kills,duration:m.duration});
+  if(!NET.me){// guest: progression lives in localStorage
+    R.xpGained=SS.xpForMatch(m,R.firstLocal);career.xp=(career.xp|0)+R.xpGained;career.matches=(career.matches|0)+1;
+    if(!Array.isArray(career.dailyDays))career.dailyDays=[];if(m.mode==='daily'&&career.dailyDays.indexOf(m.date)<0)career.dailyDays.push(m.date);
+    R.unlocked=SS.newlyUnlocked(before,localStats());saveCareer();R.xp=career.xp;
+  }else if(!SS.validateMatch(m).ok)R.state='invalid';
+  else{R.state='saving';(g.attemptP||Promise.resolve(null)).then(id=>{if(!id)return 'noattempt';m.attemptId=id;return api('/api/match',m);}).then(r=>{
+    if(r&&r.ok&&r.data&&typeof r.data.xpGained==='number'){const d=r.data;Object.assign(R,{state:'saved',xpGained:d.xpGained,xp:d.xp|0,unlocked:Array.isArray(d.unlocked)?d.unlocked:[],rank:d.rank,counted:d.counted});
+      NET.me.xp=d.xp|0;NET.me.level=d.level;NET.me.cosmetics=(NET.me.cosmetics||[]).concat(R.unlocked);
+      if(m.mode==='daily'){const od=NET.me.daily&&NET.me.daily.date===m.date?NET.me.daily:{};NET.me.daily={date:m.date,played:true,score:d.counted?d.score:od.score,rank:d.rank};}}
+    else R.state=r&&r!=='noattempt'&&r.status>=400&&r.status<500?'rejected':'failed';
+    if(view.prog===R)renderProg(R);renderProfile();showRecord();});}
+  view.prog=R;renderProg(R);renderProfile();flush();
+}
+function renderProg(R){
+  const m=R.m,show=(id,txt)=>{const el=$(id);el.hidden=!txt;el.textContent=txt||'';};
+  $('rScore').textContent=R.score;
+  const xpKnown=R.state==='local'||R.state==='saved',li=lvlInfo(xpKnown?R.xp:prog().xp);
+  $('rXpG').textContent=xpKnown?`+${R.xpGained} XP`:R.state==='saving'?'Saving…':'';
+  $('rLv').textContent='Lv '+li.L;$('rXp').style.width=(li.f*100).toFixed(1)+'%';$('rXpT').textContent=li.txt;
+  const un=(R.unlocked||[]).map(id=>SS.cosmetic(id)).filter(Boolean).map(c=>c.name);show('rUnl',un.length?'Unlocked: '+un.join(', ')+'. Equip it in Profile.':'');
+  let dl='';
+  if(R.state==='failed')dl="Couldn't reach the server, so this run isn't on the leaderboard.";
+  else if(R.state==='rejected')dl="The server didn't accept this run, so it isn't on the leaderboard.";
+  else if(R.state==='invalid')dl="This match was too short to count.";
+  else if(m.mode==='daily'){const r=dailyRec();
+    if(R.state==='saved')dl=R.counted?(R.rank?`Daily rank #${R.rank} today.`:'Your daily score is in.'):`Replay: this run doesn't count. Only the first daily run you start each day counts.${R.rank?` You're #${R.rank} today.`:''}`;
+    else if(R.state==='local'&&r)dl=R.firstLocal?`Today's daily: first score ${r.firstScore}.`:`Today's daily: first score ${r.firstScore} · best ${r.best} · ${r.attempts} tries.`;}
+  show('rDaily',dl);
+  $('rSign').hidden=!(!NET.me&&NET.state==='up');
+}
+function startDaily(){const d=SS.utcDate();initAudio();return startGame('playing',4,SS.dailySeed(d),d);}
 function buildHeroPick(){
   const box=$('heroPick');box.innerHTML='';
   for(const k of HERO_KEYS){const H=HEROES[k],b=document.createElement('button');b.className='hero';b.type='button';b.id='hero-'+k;b.setAttribute('aria-pressed',String(k===heroChoice));
@@ -1387,9 +1586,15 @@ function buildHeroPick(){
     b.append(n,r,d);b.addEventListener('click',()=>{heroChoice=k;try{localStorage.setItem('skyclutch.hero',k);}catch(e){}box.querySelectorAll('.hero').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
     box.appendChild(b);}
 }
-function startGame(mode,teams,seed){
+function startGame(mode,teams,seed,daily){
   const human=mode==='playing';
   const g=newGame({teams:teams||4,seed:seed||((Math.random()*1e9)|0),human,hero:heroChoice});
+  g.mode=daily?'daily':'quick';g.date=daily||null;
+  const eq=human?equipped():null,col=id=>(SS.cosmetic(id)||{}).color||null;
+  view.cos=eq?{nest:eq.nest===SS.DEFAULT_EQUIPPED.nest?null:col(eq.nest),trail:col(eq.trail)}:null;view.trail=[];view.prog=null;
+  if(human){const hero=g.players[0].hero.key;track('match_start',{mode:g.mode,hero});
+    if(NET.me&&NET.state==='up'){const b={mode:g.mode,seed:g.seed,hero};if(daily)b.date=daily;// signed-in run: the server issues an attempt id at the start
+      g.attemptP=api('/api/match/start',b).then(r=>r&&r.ok&&r.data&&typeof r.data.attemptId==='string'&&ID_RE.test(r.data.attemptId)?r.data.attemptId:null);}}
   view.g=g;view.mode=mode;view.speed=1;view.resultsShown=false;view.finalShown=false;view.soloOut=false;view.feedV=-1;
   view.followId=human?0:((Math.random()*g.N)|0);
   const f=g.players[view.followId];view.cam.x=f.x;view.cam.y=f.y;view.attractSwitch=12;
@@ -1414,10 +1619,10 @@ function showResults(g,refresh){
     $('rLine').textContent=won?(g.t>=C.match?'Most eggs on the last ground.':'Last team standing.'):(T.place?`of ${g.TN} teams`:`You're out. Team ${T.name} is still fighting.`);
     lab(1,'Pops');lab(2,'Tower damage');lab(3,'Eggs stolen');lab(4,'Survived');
     $('rS1').textContent=me.kills;$('rS2').textContent=Math.round(me.towerDmg);$('rS3').textContent=me.steals;$('rS4').textContent=fmt(me.st===2?me.outT:g.t);
-    $('rWatch').hidden=g.over;
-    if(T.place&&!refresh){career.played++;if(won)career.wins++;if(!career.best||T.place<career.best)career.best=T.place;saveCareer();}
+    $('rWatch').hidden=g.over;if(!refresh)$('rProg').hidden=false;
+    if(T.place&&!refresh){const before=localStats();career.played++;if(won)career.wins++;if(!career.best||T.place<career.best)career.best=T.place;saveCareer();settleMatch(g,me,T,before);}
   }else{
-    const w=g.teams[g.winner];
+    const w=g.teams[g.winner];$('rProg').hidden=true;
     $('rEyebrow').textContent='Bot match over';$('rPlace').textContent=w?'Team '+w.name:'Draw';$('rPlace').classList.remove('lose');
     $('rLine').textContent=w?(g.t>=C.match?'won with the most eggs on the last ground':'was the last team standing'):'';
     lab(1,'Pops');lab(2,'Towers down');lab(3,'Eggs stolen');lab(4,'Length');
@@ -1433,11 +1638,17 @@ function showResults(g,refresh){
     const ee=document.createElement('span');ee.className='e';ee.textContent=T.members.reduce((s,id)=>s+g.players[id].kills,0)+' pops';
     li.append(nm,dot,mm,ee);st.appendChild(li);}
   $('results').hidden=false;$('touch').hidden=true;
-  $('rAgain').textContent=me?'Play again':'Play';
+  $('rAgain').textContent=me?(g.mode==='daily'?'Retry daily':'Play again'):'Play';$('rMenu').hidden=!me;
 }
 $('btnPlay').addEventListener('click',()=>{initAudio();startGame('playing',4);});
 $('btnWatch').addEventListener('click',()=>{initAudio();startGame('spectate',4);});
-$('rAgain').addEventListener('click',()=>{if(view.g&&view.g.humanId<0){startGame('attract',4);showRecord();return;}initAudio();startGame('playing',4);});
+$('btnDaily').addEventListener('click',startDaily);
+$('rAgain').addEventListener('click',()=>{if(view.g&&view.g.humanId<0){startGame('attract',4);showRecord();return;}if(view.g&&view.g.mode==='daily'){startDaily();return;}initAudio();startGame('playing',4);});
+$('rMenu').addEventListener('click',()=>{startGame('attract',4);showRecord();renderProfile();});
+$('btnProfile').addEventListener('click',()=>togglePanel('profPanel','btnProfile'));
+$('btnBoard').addEventListener('click',()=>togglePanel('boardPanel','btnBoard'));
+$('tabDaily').addEventListener('click',()=>loadBoard('daily'));$('tabAll').addEventListener('click',()=>loadBoard('all'));
+$('pForm').addEventListener('submit',e=>{e.preventDefault();saveCallsign();});
 $('rWatch').addEventListener('click',()=>{$('results').hidden=true;view.mode='spectate';$('spec').hidden=false;$('abar').style.visibility='hidden';$('touch').hidden=true;});
 $('specExit').addEventListener('click',()=>{startGame('attract',4);showRecord();});
 $('specNext').addEventListener('click',nextFollow);
@@ -1493,6 +1704,9 @@ window.SKY={
     return{teams:g.TN,players:g.N,mapSize:g.S,frames:sT.length,step:st(sT),render:st(rT),over16:rT.filter(x=>x>16.7).length,shots:g.shots.length,crates:g.crates.length};},
   resume(){if(!running){running=true;last=performance.now();requestAnimationFrame(frame);}},
   start(mode,teams,seed){return !!startGame(mode,teams,seed);},
+  daily(){const date=SS.utcDate();return{date,seed:SS.dailySeed(date)};},
+  flushEvents(){return flush();},
+  endMatch(){const g=view.g;if(!g)return false;if(!g.over)finish(g);return true;},
   state(){const g=view.g;return g?{t:g.t,over:g.over,mode:view.mode,teams:g.teams.map(t=>({name:t.name,eggs:t.nest.eggs,tower:t.tower.hp,out:t.out})),players:g.players.map(p=>({name:p.name,hero:p.hero.key,st:p.st,hp:Math.round(p.hp),lvl:p.lvl}))}:null;}
 };
 
@@ -1500,9 +1714,10 @@ window.SKY={
 function boot(data){
   if(data&&data.career)career=Object.assign(career,data.career);
   view.mini=$('mini');
-  resize();initClouds();showRecord();buildHeroPick();
+  $('mVer').textContent='v'+SS.VERSION;
+  resize();initClouds();showRecord();buildHeroPick();buildCallSelects();renderProfile();
   if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches){setInputMode('touch');$('ctlText').innerHTML='Left thumb moves · <b>FIRE</b> auto-aims · <b>SKILL</b> and <b>ULT</b> use your hero powers · <b>MED</b> heals · hold <b>NEST</b> to move your nest';}
-  startGame('attract',4);
+  startGame('attract',4);netBoot();
   requestAnimationFrame(t=>{last=t;frame(t);});
 }
 window.addEventListener('resize',()=>{resize();view.miniT=0;});

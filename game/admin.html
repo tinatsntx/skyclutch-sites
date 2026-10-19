@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyclutch · Retention</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #101d2b; color: #eef6ff; }
+  body { max-width: 1000px; margin: 3rem auto; padding: 0 1rem; }
+  h1 { margin-bottom: .25rem; } p { color: #b8cbdc; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 1rem; margin: 2rem 0; }
+  article { background: #192d40; border: 1px solid #36556c; border-radius: 12px; padding: 1.25rem; }
+  article h2 { font-size: 1rem; margin-top: 0; } strong { display: block; font-size: 1.8rem; }
+  .pass { color: #a4e2a4; } .fail { color: #ffb7a6; }
+  .table-wrap { overflow-x: auto; } table { width: 100%; border-collapse: collapse; text-align: left; }
+  th, td { padding: .75rem; border-bottom: 1px solid #36556c; white-space: nowrap; }
+  caption { text-align: left; font-weight: bold; margin-bottom: .5rem; }
+</style>
+<main id="content" aria-live="polite">Loading…</main>
+<script>
+  'use strict';
+  const content = document.getElementById('content');
+  const percentage = value => value === null ? '—' : (100 * value).toFixed(1) + '%';
+  const labels = [['secondMatch', 'Second match in first session'], ['d1', 'Day-1 return'], ['d7', 'Day-7 return']];
+  function element(tag, text, parent) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (parent) parent.append(el);
+    return el;
+  }
+  function status(metric) { return metric.pass === null ? 'Pending' : metric.pass ? 'Pass' : 'Fail'; }
+  async function load() {
+    try {
+      const response = await fetch('/api/admin/retention', {cache: 'no-store', credentials: 'same-origin'});
+      if (response.status === 403) { content.textContent = 'Owner only.'; return; }
+      if (!response.ok) throw new Error('unavailable');
+      const data = await response.json();
+      content.replaceChildren();
+      element('h1', 'Skyclutch retention', content);
+      element('p', data.newPlayers + ' new players · As of ' + data.asOf, content);
+      const cards = element('div', undefined, content); cards.className = 'cards';
+      for (const [key, label] of labels) {
+        const metric = data[key], card = element('article', undefined, cards);
+        element('h2', label, card); element('strong', percentage(metric.rate), card);
+        element('p', metric.hit + ' / ' + metric.eligible + ' eligible · Target ' + percentage(metric.target), card);
+        const result = element('span', status(metric), card);
+        if (metric.pass !== null) result.className = metric.pass ? 'pass' : 'fail';
+      }
+      element('p', 'Day-1 and day-7 results include only players whose return day has fully ended in UTC.', content);
+      const wrap = element('div', undefined, content); wrap.className = 'table-wrap';
+      const table = element('table', undefined, wrap); element('caption', 'Daily cohorts (UTC)', table);
+      const header = element('tr', undefined, element('thead', undefined, table));
+      for (const text of ['First day', 'New players', ...labels.map(entry => entry[1])]) element('th', text, header).scope = 'col';
+      const tbody = element('tbody', undefined, table);
+      for (const cohort of data.cohorts) {
+        const row = element('tr', undefined, tbody);
+        element('td', cohort.day, row); element('td', String(cohort.newPlayers), row);
+        for (const [key] of labels) {
+          const m = cohort[key];
+          element('td', percentage(m.rate) + ' · ' + m.hit + '/' + m.eligible + ' · ' + status(m), row);
+        }
+      }
+    } catch { content.textContent = 'Retention is unavailable. Refresh to try again.'; }
+  }
+  load();
+</script>
+</html>

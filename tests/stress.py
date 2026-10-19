@@ -28,7 +28,7 @@ n=len(sims); w=Counter(s['winner'] for s in sims); obs=n/4
 print('matches',n,'wins by team slot',sorted(w.items()),'chi2(df3)',round(sum((w.get(k,0)-obs)**2/obs for k in range(4)),2),'crit 7.81')
 print('ended',Counter(s['endedBy'] for s in sims))
 d=sorted(s['duration'] for s in sims); print('duration mean',round(stt.mean(d),1),'p10',d[n//10],'median',d[n//2],'p90',d[9*n//10])
-for k in ['kills','towerKills','falls','steals','relocs','nestsLost','eggsLostToFall','outNoEggs','outNestFell','eggsPicked','cratesOpened','dropsClaimed','towersDown','skills','ults','meds','stuckEvents']:
+for k in ['kills','towerKills','falls','steals','relocs','nestsLost','eggsLostToFall','outNoEggs','outNestFell','eggsPicked','cratesOpened','dropsClaimed','towersDown','eggsCracked','skills','ults','meds','stuckEvents']:
     v=[s['stats'][k] for s in sims]; print(f'{k:15s} mean {stt.mean(v):6.1f} min {min(v)} max {max(v)}')
 print('invalid',sum(s['invalid'] for s in sims),'msPerStep',round(stt.mean(s['msPerStep'] for s in sims),4))
 # hero win rates: team win share containing hero
