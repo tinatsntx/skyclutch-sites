@@ -188,8 +188,9 @@ with sync_playwright() as pw:
     if m.is_visible('#coach'): check('phone: coach and narrator do not overlap',not overlap(box(m,'#coach'),nb),(box(m,'#coach'),nb))
     for bt in ['#tbFire','#tbSkill','#btnPause']: check(f'phone: narrator clear of {bt}',not overlap(box(m,bt),nb))
     shot(m,'narr_mobile')
-    win(m,4); results(m); m.wait_for_timeout(4200)
-    check('phone: hatch plays and fits',m.evaluate('SKY.view.hatch.hatched')==4 and noscroll(m))
+    win(m,4); results(m)
+    # the hatch is frame-driven, so a busy machine can take longer than the 4 s it normally needs
+    check('phone: hatch plays and fits',until(m,'SKY.view.hatch&&SKY.view.hatch.hatched===4',10000) and noscroll(m),m.evaluate('SKY.view.hatch&&SKY.view.hatch.hatched'))
     shot(m,'hatch_mobile')
     m.tap('#rAgain'); m.wait_for_timeout(600); lose(m); results(m); m.wait_for_timeout(2500)
     check('phone: snooze on a loss',m.evaluate('SKY.view.hatch.won')==False)

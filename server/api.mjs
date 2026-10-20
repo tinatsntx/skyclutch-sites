@@ -1,6 +1,8 @@
 import '../game/shared.js';
 const S = globalThis.SkyShared;
 const TEN_MINUTES = 600_000;
+// A match can sit paused (the tab hidden by a phone call) for a long time; keep its attempt valid.
+const ATTEMPT_TTL = 12 * 60 * 60_000;
 const DAY = 86_400_000;
 const BODY_LIMIT = 64 * 1024;
 const encoder = new TextEncoder();
@@ -151,7 +153,7 @@ async function match(db, player, m, now) {
   const date = m.mode === 'daily' ? m.date : null;
   if (!attempt || attempt.player_id !== player.id || attempt.used_at !== null ||
       attempt.mode !== m.mode || attempt.date !== date || attempt.seed !== m.seed || attempt.hero !== m.hero ||
-      attempt.started_at < now - 20 * 60_000 || attempt.started_at > now) invalidAttempt();
+      attempt.started_at < now - ATTEMPT_TTL || attempt.started_at > now) invalidAttempt();
   if (now - attempt.started_at < (m.duration - 3) * 1000) fail(400, 'invalid', {fields: ['duration']});
   const id = crypto.randomUUID(), score = S.score(m);
   const baseXp = S.xpForMatch(m, false), bonusXp = S.xpForMatch(m, true) - baseXp;
@@ -172,7 +174,7 @@ async function match(db, player, m, now) {
       AND (SELECT COUNT(*) FROM matches WHERE player_id = ? AND created_at > ?) < 12`,
     id, player.id, m.mode, date, m.seed, m.hero, m.placement, m.eggs, m.kills, m.duration, score,
     baseXp, bonusXp, m.version, now, m.attemptId, player.id, m.mode, m.seed, m.hero, date,
-    now - 20 * 60_000, now - Math.max(0, (m.duration - 3) * 1000), player.id, now - TEN_MINUTES),
+    now - ATTEMPT_TTL, now - Math.max(0, (m.duration - 3) * 1000), player.id, now - TEN_MINUTES),
     statement(db, `INSERT INTO daily_scores (date,player_id,score,match_id,created_at)
       SELECT date,player_id,score,id,created_at FROM matches WHERE id = ? AND counted = 1`, id),
     statement(db, `UPDATE players SET xp = xp + COALESCE((SELECT xp_gained FROM matches WHERE id = ?),0)

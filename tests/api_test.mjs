@@ -615,6 +615,13 @@ test('version data cannot become an email storage side channel', async t => usin
   assert.deepEqual(result.data, {error: 'invalid', fields: ['version']});
 }));
 
+test('an attempt survives a long pause (finished three hours after it started)', async t => usingDb(t, async db => {
+  const email = 'alice@example.test', m = quickMatch({duration: 120});
+  const attemptId = await startRun(db, email, m);
+  const r = await api(db, {path: '/api/match', method: 'POST', email, now: NOW + 3 * 60 * 60_000, json: {...m, attemptId}});
+  assert.equal(r.response.status, 200, JSON.stringify(r.data));
+}));
+
 async function startRun(db, email, m = quickMatch(), now = NOW) {
   const result = await api(db, {path: '/api/match/start', method: 'POST', email, json: m, now});
   assert.equal(result.response.status, 200, JSON.stringify(result.data));
@@ -666,7 +673,7 @@ test('attempt owner, reuse, missing id, expiry, mismatched mode/seed/date/hero a
   assert.deepEqual(r.data, {error: 'invalid', fields: ['attemptId']});
   r = await send({}, {now: NOW + 116_999});
   assert.deepEqual(r.data, {error: 'invalid', fields: ['duration']});
-  r = await send({}, {now: NOW + 20 * 60_000 + 1});
+  r = await send({}, {now: NOW + 12 * 60 * 60_000 + 1});
   assert.deepEqual(r.data, {error: 'invalid', fields: ['attemptId']});
   r = await send({}, {now: NOW + 117_000});
   assert.equal(r.response.status, 200);

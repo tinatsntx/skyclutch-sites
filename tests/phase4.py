@@ -166,8 +166,11 @@ with sync_playwright() as pw:
     check('replay: no streak celebration and no new quests',pg.is_hidden('#rStreak') and pg.eval_on_selector_all('#rQList li.new','l=>l.length')==0 and pg.evaluate('SKY.streak()')==3)
     check('replay share: no eggs is written as 0 eggs',pg.evaluate('SKY.share()').endswith(f'0 {EGG} · {FIRE}3'),pg.evaluate('SKY.share()'))
     # a new day: fresh quests, yesterday's progress doesn't carry over
-    pg.evaluate("()=>{const q=JSON.parse(localStorage.getItem('skyclutch.quests'));q.date='2000-01-01';localStorage.setItem('skyclutch.quests',JSON.stringify(q));}")
-    check('quests: a new date starts fresh',pg.evaluate('SKY.quests()')['done']==[])
+    # (the clock moves on: quest state lives in memory for the session and is only re-read from storage on a date change)
+    pg.evaluate("()=>{const d0=SkyShared.utcDate;window.__utc0=d0;SkyShared.utcDate=d=>d?d0(d):'2099-01-01';}")
+    q=pg.evaluate('SKY.quests()')
+    check('quests: a new date starts fresh',q['done']==[] and q['date']=='2099-01-01',q)
+    pg.evaluate("()=>{SkyShared.utcDate=window.__utc0;}")
 
     # ---------- close-ups: every hat on every bird ----------
     for name,aim in (('right',0.45),('left',3.14159-0.45)):

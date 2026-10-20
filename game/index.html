@@ -306,6 +306,9 @@ body.calm .emb{transition:none}
 body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.new .qc,body.calm .perfect.pop{animation:none}
 @media (max-width:560px){.today{padding:8px 10px}.q{font-size:12.5px}.qtog{min-height:38px;padding:4px 12px}.flame{min-height:30px}.trow{gap:6px}.qlong{display:none}}
 .qshort{display:none}@media (max-width:560px){.qshort{display:inline}}
+/* phones: keep Play and the daily in reach while the intro and hero cards scroll */
+@media (max-width:560px){#menu .card>.btns{position:sticky;bottom:0;z-index:5;margin:0 -16px -18px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgb(13,22,40);box-shadow:0 -12px 16px rgba(13,22,40,.92);border-top:1px solid var(--panel-line);border-radius:0 0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu .card>.btns .btn{width:100%;min-width:0}#menu .card>.btns #btnWatch,#menu .card>.btns #btnStory{min-height:0;padding:7px 10px;font-size:14px}}
 @media (max-width:350px){.qdots{display:none}}
 </style>
 
@@ -1409,8 +1412,11 @@ function musicUpdate(g){
   AU.lvl=k<0?0:(live<=2||k>=PHASES.length-2)?2:1;// percussion with the first crumble, tension for the last phases or the final two flocks
   const st=k<0?'wait':k>=PHASES.length?'final':(g.t-C.grace-k*g.phaseDur<g.phaseDur*0.55?'fall':'wait');
   if(st!==AU.ph){if(st==='fall'&&AU.ph)sfx('warn');AU.ph=st;}}
+// The lookahead scheduler only runs while the page is visible: it stops on hide and starts once on show (never two at a time).
+function musStart(){if(actx&&!AU.timer&&document.visibilityState!=='hidden')AU.timer=setInterval(musTick,40);}
+function musStop(){if(AU.timer){clearInterval(AU.timer);AU.timer=0;}}
 function initAudio(){try{
-  if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC({latencyHint:'interactive'});AU.G=mkGraph(actx);AU.timer=setInterval(musTick,40);applySettings();}
+  if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC({latencyHint:'interactive'});AU.G=mkGraph(actx);musStart();applySettings();}
   if(actx.state==='suspended'&&document.visibilityState!=='hidden')actx.resume();}catch(e){actx=null;AU.G=null;}}
 async function renderOffline(name,sec,lvl,pcm){// test hook: render a song, jingle or effect offline and report levels
   const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,sr=22050,c=new OC(2,Math.round(sr*sec),sr),G=mkGraph(c);G.mus.gain.value=0.49;G.fx.gain.value=0.64;
@@ -2374,25 +2380,39 @@ function humanCtl(g){
   if(input.med){c.med=true;input.med=false;}
   c.relocate=!!(keys.KeyR||T.nest);
 }
-window.addEventListener('keydown',e=>{
-  if(story.open){const k=e.code,btn=e.target&&e.target.tagName==='BUTTON';
-    if(k==='Escape'){e.preventDefault();closeStory();return;}
+/* ---- dialogs (settings, storybook, pause) come before gameplay keys: Tab stays inside, Enter and Space press the focused button, Esc closes ---- */
+function topDialog(){// settings can sit above the pause card, so it is checked first
+  if(!$('settings').hidden)return $('settings');if(story.open)return $('story');if(!$('pause').hidden)return $('pause');return null;}
+function focusables(root){return [...root.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')]
+  .filter(el=>!el.disabled&&!el.hidden&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');}
+function trapTab(e,dlg){e.preventDefault();const f=focusables(dlg);if(!f.length)return;
+  const i=f.indexOf(document.activeElement),n=f.length;f[i<0?(e.shiftKey?n-1:0):(i+(e.shiftKey?n-1:1))%n].focus({preventScroll:true});}
+function closeDialog(dlg){if(dlg.id==='settings')closeSettings();else if(dlg.id==='story')closeStory();else setPaused(false);}
+function dialogKey(e,dlg){const k=e.code,field=e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if(k==='Tab'){trapTab(e,dlg);return;}
+  if(k==='Escape'){e.preventDefault();closeDialog(dlg);return;}
+  if(!dlg.contains(document.activeElement)&&(k==='Enter'||k==='NumpadEnter'||k==='Space')&&dlg.id!=='story'){// focus wandered out (a click on the backdrop): bring it back first
+    e.preventDefault();const f=focusables(dlg);if(f.length)f[0].focus({preventScroll:true});return;}
+  if(dlg.id==='story'){const btn=e.target&&e.target.tagName==='BUTTON';
     if(((k==='Enter'||k==='NumpadEnter'||k==='Space')&&!btn)||k==='ArrowRight'||k==='PageDown'){e.preventDefault();if(!e.repeat)turnPage(1);return;}
-    if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();if(!e.repeat)turnPage(-1);return;}
-    if(k!=='KeyM')return;}
+    if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();if(!e.repeat)turnPage(-1);return;}}
+  if(dlg.id==='pause'&&k==='KeyP'&&!e.repeat){e.preventDefault();setPaused(false);return;}
+  if(k==='KeyM'&&!e.repeat&&!field)toggleMute();}
+// Gameplay keys. Over the menu or results cards, Tab, Enter and Space are left alone so their buttons work from the keyboard.
+window.addEventListener('keydown',e=>{
+  const dlg=topDialog();if(dlg){dialogKey(e,dlg);return;}// gameplay keys never fire while a dialog is open
   if(e.code==='Escape'&&emoW.open){e.preventDefault();emoClose();return;}
-  if(e.code==='Escape'||(e.code==='KeyP'&&!e.repeat&&!(e.target&&/^(INPUT|SELECT)$/.test(e.target.tagName)))){
-    if(!$('settings').hidden){if(e.code==='Escape'){e.preventDefault();closeSettings();}return;}
-    if(view.paused&&!$('pause').hidden){e.preventDefault();setPaused(false);return;}
-    if(canPause()){e.preventDefault();setPaused(true);}return;}
-  if(e.target&&/^(INPUT|SELECT)$/.test(e.target.tagName))return;
-  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)&&view.mode!=='menu')e.preventDefault();
+  const field=e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if(e.code==='Escape'||(e.code==='KeyP'&&!e.repeat&&!field)){if(canPause()){e.preventDefault();setPaused(true);}return;}
+  if(field)return;
+  const card=!$('menu').hidden||!$('results').hidden;
+  if(!card&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
-  const g=view.g;if(!g||view.paused||!$('settings').hidden)return;
-  if(view.mode==='playing'&&!e.repeat){if(e.code==='Space')input.skill=true;if(e.code==='KeyF')input.ult=true;if(e.code==='KeyH')input.med=true;
+  const g=view.g;if(!g||view.paused)return;
+  if(view.mode==='playing'&&!e.repeat&&!card){if(e.code==='Space')input.skill=true;if(e.code==='KeyF')input.ult=true;if(e.code==='KeyH')input.med=true;
     const em=/^(Digit|Numpad)([1-4])$/.exec(e.code);if(em){humanEmote(EMOTES[+em[2]-1]);emoClose();}}
-  if(view.mode==='spectate'){if(e.code==='Tab')nextFollow();if(e.code==='KeyF')toggleSpeed();}
+  if(view.mode==='spectate'&&!card){if(e.code==='Tab')nextFollow();if(e.code==='KeyF')toggleSpeed();}
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;input.mouse.down=false;});
@@ -2463,7 +2483,14 @@ function showRecord(){$('record').textContent=career.played?`Your record: ${care
 
 /* ================= net layer, daily, progression (offline-first: file:// never touches the network) ================= */
 const SS=window.SkyShared;
-const ls={get(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+// Storage fails soft: this session's copy (JSON text in memory) is the source of truth, and writes to localStorage are best-effort,
+// so a full or blocked storage (quota, private mode) never loses progress mid-session. Storage is read once per key, at first use.
+// live=true re-reads storage (another tab's writes) only while this key's last write went through; after a failed write, memory wins.
+const ls={mem:new Map(),bad:new Set(),
+  get(k,d,live){let s=this.mem.get(k);
+    if(s===undefined||(live&&!this.bad.has(k))){try{const v=localStorage.getItem(k);if(v!=null||s===undefined)s=v;}catch(e){}if(s===undefined)s=null;this.mem.set(k,s);}
+    if(!s)return d;try{return JSON.parse(s);}catch(e){return d;}},
+  set(k,v){const s=JSON.stringify(v);this.mem.set(k,s);try{localStorage.setItem(k,s);this.bad.delete(k);}catch(e){this.bad.add(k);}}};
 const ID_RE=/^[A-Za-z0-9_-]{8,64}$/;
 function rid(){try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();}catch(e){}let s='';for(let k=0;k<4;k++)s+=Math.random().toString(36).slice(2,10);return s.padEnd(16,'0').slice(0,32);}
 const NET={http:/^https?:$/.test(location.protocol),state:'off',me:null,session:rid(),anon:'',flushing:false};// state: off (file://) | wait | up | down
@@ -2476,10 +2503,10 @@ async function api(path,body,probe){
   catch(e){return null;}finally{clearTimeout(tm);}
 }
 const EVQ='skyclutch.events';
-function queue(){const q=ls.get(EVQ,[]);return Array.isArray(q)?q:[];}
+function queue(){const q=ls.get(EVQ,[],true);return Array.isArray(q)?q:[];}// live: picks up events another tab queued
 function track(type,props){const q=queue();q.push({id:rid(),type,ts:Date.now(),sessionId:NET.session,anonId:NET.anon,props:props||{}});if(q.length>500)q.splice(0,q.length-500);ls.set(EVQ,q);}
 const hasId=e=>!!e&&typeof e.id==='string';
-function unqueue(ids){const s=new Set(ids);ls.set(EVQ,queue().filter(e=>hasId(e)&&!s.has(e.id)));}// re-reads storage so another tab's events survive
+function unqueue(ids){const s=new Set(ids);ls.set(EVQ,queue().filter(e=>hasId(e)&&!s.has(e.id)));}// re-reads storage (when it works) so another tab's events survive
 async function flush(){
   if(NET.state!=='up'||NET.flushing)return;NET.flushing=true;
   try{for(let k=0;k<10;k++){const b=queue().filter(hasId).slice(0,50);if(!b.length)break;const r=await api('/api/events',b);
@@ -2528,7 +2555,9 @@ function cosIcon(c){if(c.kind==='hat'&&HAT[c.id])return hatIcon(c.id,26,20);cons
 /* ---- daily quests: three a day from SkyShared.questsFor(date), the same for everyone; progress lives on this device per UTC date ---- */
 const QKEY='skyclutch.quests',QPROG={bank3:['eggs',3],pop4:['kills',4],tower:['towerDmg',150],survive:['duration',120]};// counting quests get a progress bar
 const QCHECK='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3l2.3 2.3 4.7-5"/></svg>';
-function questState(){const d=SS.utcDate();let q=ls.get(QKEY,null);if(!q||typeof q!=='object'||q.date!==d||!Array.isArray(q.done))q={date:d,done:[],best:{}};if(!q.best||typeof q.best!=='object')q.best={};return q;}
+function questState(){// this session's copy is the truth (writes may fail); storage is read at startup and again only when the UTC date moves on
+  const d=SS.utcDate(),today=q=>!!q&&typeof q==='object'&&q.date===d&&Array.isArray(q.done);
+  let q=ls.get(QKEY,null);if(!today(q)){q=ls.get(QKEY,null,true);if(!today(q))q={date:d,done:[],best:{}};}if(!q.best||typeof q.best!=='object')q.best={};return q;}
 function questCheck(r){// after every match you play: tick off today's quests; returns the ones finished just now
   const q=questState(),list=SS.questsFor(q.date),has=id=>q.done.indexOf(id)>=0,was=list.every(x=>has(x.id)),fresh=[];
   for(const x of list){const pr=QPROG[x.id];if(pr)q.best[x.id]=Math.max(+q.best[x.id]||0,Math.min(pr[1],+r[pr[0]]||0));
@@ -3101,20 +3130,25 @@ function pauseInfo(){const g=view.g,ul=$('pInfo');ul.innerHTML='';if(!g)return;c
   $('pHint').innerHTML=input.mode==='touch'?'Tap <b>Resume</b> to jump back in':'<kbd>Esc</kbd> to resume';}
 let leaveT=0;
 function armLeave(on){const b=$('pLeave');clearTimeout(leaveT);b.classList.toggle('armed',on);b.textContent=on?'Tap again to leave':'Leave match';if(on)leaveT=setTimeout(()=>armLeave(false),2600);}
+let pauseFrom=null;// where focus was when the pause card opened, to give it back on Resume
+function focusBack(el,fallback){// return focus after a dialog closes: to el if it is still on screen, else to fallback, else off the dialog
+  for(const t of [el,fallback])if(t&&t!==document.body&&t.focus&&t.isConnected&&t.getClientRects().length&&!t.closest('[hidden]')){try{t.focus({preventScroll:true});return;}catch(e){}}
+  const a=document.activeElement;if(a&&a!==document.body&&a.blur&&(a.closest('[hidden]')||!a.getClientRects().length))a.blur();}
 function setPaused(on,quiet){
   if(on===!!view.paused)return;if(on&&!canPause())return;
-  view.paused=on;view.pauseDraw=true;$('pause').hidden=!on||!!quiet;if(on)emoClose();
+  if(on&&!quiet)pauseFrom=document.activeElement;
+  const shown=!$('pause').hidden;view.paused=on;view.pauseDraw=true;$('pause').hidden=!on||!!quiet;if(on)emoClose();
   if(on){for(const k in keys)keys[k]=false;input.mouse.down=false;input.skill=input.ult=input.med=false;const T=input.touch;T.fire=T.nest=T.active=false;T.jx=T.jy=0;$('joy').hidden=true;
     document.querySelectorAll('.tb.act').forEach(b=>b.classList.remove('act'));if(!quiet){pauseInfo();armLeave(false);setTimeout(()=>{try{$('pResume').focus({preventScroll:true});}catch(e){}},0);}}
-  else{acc=0;last=performance.now();}
+  else{acc=0;last=performance.now();if(shown){const f=pauseFrom;pauseFrom=null;focusBack(f);}}
   musicDuck(on);if(!quiet)uiSfx(on?'pause':'resume');}
 let setFrom=null;
 function openSettings(from){if(!$('settings').hidden)return;setFrom={from,focus:document.activeElement};if(from==='hud'&&canPause())setPaused(true,true);
   applySettings();$('settings').hidden=false;uiSfx('open');setTimeout(()=>{try{$('setClose').focus({preventScroll:true});}catch(e){}},0);}
 function closeSettings(){if($('settings').hidden)return;$('settings').hidden=true;uiSfx('close');const f=setFrom;setFrom=null;
   if(f&&f.from==='hud'&&view.paused&&$('pause').hidden)setPaused(false,true);
-  if(f&&f.focus&&f.focus.focus&&f.focus!==document.body)try{f.focus.focus({preventScroll:true});}catch(e){}}
-function leaveMatch(){view.paused=false;$('pause').hidden=true;musicDuck(false);startGame('attract',4);showRecord();renderProfile();}
+  if(f)focusBack(f.focus,f.from==='pause'&&!$('pause').hidden?$('pSet'):f.from==='menu'&&!$('menu').hidden?$('btnMenuSet'):null);else focusBack(null);}
+function leaveMatch(){view.paused=false;$('pause').hidden=true;pauseFrom=null;musicDuck(false);startGame('attract',4);showRecord();renderProfile();focusBack($('btnPlay'));}
 const flip=(k,id)=>{$(id).addEventListener('click',()=>{settings[k]=!settings[k];saveSettings();applySettings();uiSfx(settings[k]?'on':'off');if(k==='vibe'&&settings.vibe&&navigator.vibrate&&input.mode==='touch')try{navigator.vibrate(18);}catch(e){}});};
 flip('music','sMusic');flip('sfx','sSfx');flip('calm','sCalm');flip('vibe','sVibe');
 for(const [id,k,on] of [['vMusic','musicVol','music'],['vSfx','sfxVol','sfx']]){const el=$(id);
@@ -3127,7 +3161,8 @@ $('btnPause').addEventListener('click',()=>setPaused(true));$('pResume').addEven
 $('pLeave').addEventListener('click',()=>{if($('pLeave').classList.contains('armed')){armLeave(false);leaveMatch();}else armLeave(true);});
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('button,a.lnk'):null;if(b&&!b.dataset.q&&!b.closest('.tbtns,.abar'))uiSfx('click');},true);// soft UI click
 for(const ev of ['pointerdown','keydown'])window.addEventListener(ev,()=>initAudio(),true);// audio starts on the first tap or key (browser autoplay rules)
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(canPause())setPaused(true);if(actx&&actx.state==='running')actx.suspend();}else if(actx&&actx.state==='suspended')actx.resume();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(canPause())setPaused(true);musStop();if(actx&&actx.state==='running')actx.suspend();}
+  else{if(actx&&actx.state==='suspended')actx.resume();musStart();}});
 
 /* ================= loop ================= */
 let acc=0,last=performance.now(),running=true;
@@ -3194,7 +3229,7 @@ window.SKY={
   start(mode,teams,seed){return !!startGame(mode,teams,seed);},
   daily(){const date=SS.utcDate();return{date,seed:SS.dailySeed(date)};},
   flushEvents(){return flush();},
-  audio:{state(){return{ctx:actx?actx.state:'none',song:AU.cur?AU.cur.name:'',lvl:AU.lvl,paused:!!view.paused,settings:Object.assign({},settings)};},render:renderOffline,play(t){sfx(t);}},
+  audio:{state(){return{ctx:actx?actx.state:'none',song:AU.cur?AU.cur.name:'',lvl:AU.lvl,paused:!!view.paused,timer:AU.timer?1:0,settings:Object.assign({},settings)};},render:renderOffline,play(t){sfx(t);}},
   story(){return{open:story.open,page:story.page,pages:STORY.length};},
   coach(cmd){if(cmd==='next'&&coach.cur){coachHide();coach.gap=0;}return{cur:coach.cur,seen:[...coach.seen]};},
   narr(){return{cur:narr.cur,said:[...narr.said]};},
