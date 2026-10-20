@@ -1843,7 +1843,7 @@ function prog(){const me=NET.me,base=SS.unlocksFor({});
   if(me)return{xp:me.xp|0,owned:base.concat(Array.isArray(me.cosmetics)?me.cosmetics:[]),equipped:me.equipped};
   return{xp:career.xp|0,owned:SS.unlocksFor(localStats()),equipped:career.equipped};}
 function equipped(){const p=prog(),own=new Set(p.owned),e=Object.assign({},SS.DEFAULT_EQUIPPED,p.equipped||{});
-  for(const k of ['nest','trail']){const c=SS.cosmetic(e[k]);if(!c||c.kind!==k||!own.has(c.id))e[k]=SS.DEFAULT_EQUIPPED[k];}return{nest:e.nest,trail:e.trail};}
+  const o={};for(const k of SS.EQUIP_KINDS){const c=SS.cosmetic(e[k]);o[k]=c&&c.kind===k&&own.has(c.id)?e[k]:SS.DEFAULT_EQUIPPED[k];}return o;}
 function lvlInfo(xp){const L=SS.levelForXp(xp),a=SS.xpForLevel(L),b=SS.xpForLevel(L+1),max=L>=SS.MAX_LEVEL;return{L,f:max?1:Math.max(0,Math.min(1,(xp-a)/(b-a))),txt:max?xp+' XP · max level':`${xp} / ${b} XP`};}
 function ruleText(r){const o=[];if(r.level)o.push('reach Lv '+r.level);if(r.wins)o.push(r.wins+(r.wins>1?' wins':' win'));if(r.dailyDays)o.push('dailies on '+r.dailyDays+' days');if(r.matches)o.push(r.matches+' matches');return o.join(', ');}
 function renderProfile(){

@@ -65,17 +65,54 @@ const COSMETICS=[
   {id:'trail_sky',kind:'trail',name:'Sky trail',color:'#4cc9f0',rule:{level:3}},
   {id:'trail_coral',kind:'trail',name:'Coral trail',color:'#ff8fab',rule:{wins:1}},
   {id:'trail_aurora',kind:'trail',name:'Aurora trail',color:'#b388eb',rule:{dailyDays:3}},
-  {id:'trail_gold',kind:'trail',name:'Gold trail',color:'#f4c542',rule:{level:8}}
+  {id:'trail_gold',kind:'trail',name:'Gold trail',color:'#f4c542',rule:{level:8}},
+  {id:'hat_none',kind:'hat',name:'No hat',color:null,rule:null},
+  {id:'hat_party',kind:'hat',name:'Party hat',color:'#ff8fab',rule:{matches:3}},
+  {id:'hat_flower',kind:'hat',name:'Flower crown',color:'#ffd6e8',rule:{dailyDays:2}},
+  {id:'hat_beanie',kind:'hat',name:'Cozy beanie',color:'#4cc9f0',rule:{level:3}},
+  {id:'hat_pirate',kind:'hat',name:'Pirate hat',color:'#2b2d42',rule:{wins:3}},
+  {id:'hat_viking',kind:'hat',name:'Viking helm',color:'#c0c6d0',rule:{level:5}},
+  {id:'hat_crown',kind:'hat',name:'Golden crown',color:'#f4c542',rule:{wins:10}}
 ];
-const DEFAULT_EQUIPPED={nest:'nest_classic',trail:'trail_none'};
+const EQUIP_KINDS=['nest','trail','hat'];
+const DEFAULT_EQUIPPED={nest:'nest_classic',trail:'trail_none',hat:'hat_none'};
+// Fill slots that older saves don't have (equipped from before hats existed) with the defaults.
+function normalizeEquip(eq){const o={};for(const k of EQUIP_KINDS)o[k]=eq&&typeof eq==='object'&&typeof eq[k]==='string'?eq[k]:DEFAULT_EQUIPPED[k];return o;}
 function ruleMet(r,s){if(!r)return true;for(const k in r)if(!((s[k]|0)>=r[k]))return false;return true;}
 function unlocksFor(s){return COSMETICS.filter(c=>ruleMet(c.rule,s||{})).map(c=>c.id);}
 function newlyUnlocked(before,after){const b=new Set(unlocksFor(before));return unlocksFor(after).filter(id=>!b.has(id));}
 function cosmetic(id){return COSMETICS.find(c=>c.id===id)||null;}
 function validEquip(eq,owned){
   if(!eq||typeof eq!=='object')return false;const own=new Set(owned);
-  for(const kind of ['nest','trail']){const c=cosmetic(eq[kind]);if(!c||c.kind!==kind||!own.has(c.id))return false;}
+  for(const kind of EQUIP_KINDS){const c=cosmetic(eq[kind]);if(!c||c.kind!==kind||!own.has(c.id))return false;}
   return true;
+}
+
+/* ---------- streaks and daily quests ---------- */
+// streak: consecutive UTC days with a daily match, ending today or yesterday (so it survives until you play today).
+function streakFor(days,today){
+  const set=new Set(days||[]);let d=set.has(today)?today:utcDate(new Date(Date.parse(today+'T00:00:00Z')-86400000));
+  let n=0;while(set.has(d)){n++;d=utcDate(new Date(Date.parse(d+'T00:00:00Z')-86400000));}return n;
+}
+// Three quests per UTC day, the same for everyone. done(r) gets one match result:
+// {mode, hero, placement, eggs (banked), kills, steals, towerDmg, duration}.
+const QUESTS=[
+  {id:'bank3',text:'Bank 3 eggs in one match',done:r=>r.eggs>=3},
+  {id:'pop4',text:'Pop 4 rivals in one match',done:r=>r.kills>=4},
+  {id:'top2',text:'Finish in the top 2',done:r=>r.placement<=2},
+  {id:'win',text:'Win a match',done:r=>r.placement===1},
+  {id:'steal',text:'Steal an egg from a rival nest',done:r=>r.steals>=1},
+  {id:'tower',text:'Deal 150 damage to rival roosts',done:r=>r.towerDmg>=150},
+  {id:'daily',text:"Play today's daily challenge",done:r=>r.mode==='daily'},
+  {id:'survive',text:'Stay in for 2 minutes',done:r=>r.duration>=120},
+  {id:'puffin',text:'Finish top 2 as the puffin',done:r=>r.hero==='guardian'&&r.placement<=2},
+  {id:'owl',text:'Finish top 2 as the owl',done:r=>r.hero==='ranger'&&r.placement<=2},
+  {id:'swift',text:'Finish top 2 as the swift',done:r=>r.hero==='striker'&&r.placement<=2},
+  {id:'dove',text:'Finish top 2 as the dove',done:r=>r.hero==='mender'&&r.placement<=2}
+];
+function questsFor(date){
+  let h=dailySeed(date)^0x9e3779b9;const rnd=()=>{h=Math.imul(h^h>>>15,0x2c1b3c6d);h=Math.imul(h^h>>>12,0x297a2d39);return ((h^h>>>15)>>>0)/4294967296;};
+  const pool=QUESTS.slice(),out=[];while(out.length<3){out.push(pool.splice((rnd()*pool.length)|0,1)[0]);}return out;
 }
 
 /* ---------- callsign ---------- */
@@ -93,7 +130,7 @@ function validCallsign(s){
 
 const api={VERSION,HERO_KEYS,MODES,utcDate,validDate,dailySeed,PLACE_POINTS,EGG_POINTS,KILL_POINTS,placePoints,score,
   CAPS,killCap,eggCap,validateMatch,DAILY_BONUS,MAX_LEVEL,xpForMatch,xpForLevel,levelForXp,
-  COSMETICS,DEFAULT_EQUIPPED,unlocksFor,newlyUnlocked,cosmetic,validEquip,CALL_ADJ,CALL_NOUN,validCallsign};
+  COSMETICS,EQUIP_KINDS,DEFAULT_EQUIPPED,normalizeEquip,unlocksFor,newlyUnlocked,cosmetic,validEquip,streakFor,QUESTS,questsFor,CALL_ADJ,CALL_NOUN,validCallsign};
 if(typeof module==='object'&&module&&module.exports)module.exports=api;
 root.SkyShared=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

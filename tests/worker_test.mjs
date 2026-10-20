@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, {after} from 'node:test';
 import { createDB } from '../server/d1-shim.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const source = read('dist/server/index.js');
-const {default: worker} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const {default: builtWorker} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const responseBodies = [];
+const worker = {
+  async fetch(request, env) {
+    const response = await builtWorker.fetch(request, env);
+    if (new URL(request.url).pathname.startsWith('/api/')) responseBodies.push(await response.clone().text());
+    return response;
+  },
+};
 const request = (path, options) => new Request('https://local.invalid' + path, options);
 
 test('packaged assets preserve the game, admin page, and shared rules byte for byte', async () => {
@@ -54,6 +62,60 @@ test('built Worker consumes simulated identity without exposing it; owner secret
   } finally { env.DB.close(); }
 });
 
+test('built Worker normalizes legacy equipment, validates hats and returns streaks and owned cosmetics', async () => {
+  const env = {DB: createDB()};
+  const headers = {'oai-authenticated-user-email': 'worker@example.test', 'content-type': 'application/json'};
+  const call = async (path, json) => {
+    const response = await worker.fetch(request(path, {
+      headers, ...(json === undefined ? {} : {method: 'POST', body: JSON.stringify(json)}),
+    }), env);
+    return {status: response.status, data: await response.json()};
+  };
+  try {
+    let result = await call('/api/me');
+    assert.equal(result.data.stats.streak, 0);
+    const defaults = {nest: 'nest_classic', trail: 'trail_none', hat: 'hat_none'};
+    assert.deepEqual(result.data.equipped, defaults);
+    await env.DB.prepare('UPDATE players SET xp = 300, equipped = ?')
+      .bind(JSON.stringify({nest: 'nest_classic', trail: 'trail_none'})).run();
+    assert.deepEqual((await call('/api/me')).data.equipped, defaults);
+    result = await call('/api/profile', {callsign: 'Brave Puffin'});
+    assert.equal(result.status, 200);
+    assert.deepEqual(JSON.parse((await env.DB.prepare('SELECT equipped FROM players').first()).equipped), defaults);
+    assert.equal((await call('/api/profile', {equipped: {...defaults, hat: 'hat_crown'}})).status, 400);
+    assert.equal((await call('/api/profile', {equipped: {...defaults, hat: 'nest_classic'}})).status, 400);
+    const equipped = {...defaults, hat: 'hat_beanie'};
+    result = await call('/api/profile', {equipped});
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.equipped, equipped);
+    const {date: today} = (await call('/api/daily')).data;
+    const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+    for (const [date, streak] of [[yesterday, 1], [today, 2]]) {
+      const daily = (await call('/api/daily')).data;
+      // Use the bundled shared rules for yesterday's seed, just as the client does.
+      const S = globalThis.SkyShared;
+      const m = {mode: 'daily', date, seed: date === today ? daily.seed : S.dailySeed(date),
+        hero: 'guardian', placement: 2, eggs: 0, kills: 0, duration: 5, version: S.VERSION};
+      const start = await call('/api/match/start', m);
+      assert.equal(start.status, 200);
+      // Advance the recorded start instead of waiting five seconds in a local smoke test.
+      await env.DB.prepare('UPDATE attempts SET started_at = ? WHERE id = ?')
+        .bind(Date.now() - 6000, start.data.attemptId).run();
+      result = await call('/api/match', {...m, attemptId: start.data.attemptId});
+      assert.equal(result.status, 200);
+      assert.equal(result.data.streak, streak);
+      const me = (await call('/api/me')).data;
+      assert.equal(me.stats.streak, streak);
+      assert.deepEqual(result.data.cosmetics, me.cosmetics);
+      assert.ok(result.data.cosmetics.includes('hat_none'));
+      assert.ok(result.data.cosmetics.includes('hat_beanie'));
+      assert.deepEqual(me.equipped, equipped);
+    }
+    assert.ok(result.data.unlocked.includes('hat_flower'));
+    assert.ok(result.data.cosmetics.includes('hat_flower'));
+  } finally { env.DB.close(); }
+});
+
 test('Sites initial migration applies to a fresh database with the complete current schema', () => {
   const journal = JSON.parse(read('drizzle/meta/_journal.json'));
   assert.equal(journal.entries.length, 1);
@@ -70,4 +132,8 @@ test('Sites initial migration applies to a fresh database with the complete curr
     assert.deepEqual(inspect(db), inspect(expected));
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger'").get().n, 2);
   } finally { db.close(); expected.close(); }
+});
+
+after(() => {
+  for (const body of responseBodies) assert.equal(body.includes('@'), false, `response leaked an email-shaped value: ${body}`);
 });

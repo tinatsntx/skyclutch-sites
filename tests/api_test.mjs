@@ -103,6 +103,9 @@ test('guest identity, route methods, and signed-in player creation', async t => 
   result = await api(db, {path: '/api/me', email: '  Alice@Example.Test  '});
   assert.equal(result.response.status, 200);
   assert.equal(result.data.signedIn, true);
+  assert.deepEqual(result.data.equipped, S.DEFAULT_EQUIPPED);
+  assert.deepEqual(result.data.cosmetics, ['nest_classic', 'trail_none', 'hat_none']);
+  assert.equal(result.data.stats.streak, 0);
   assert.equal(S.validCallsign(result.data.callsign), true);
   assert.match(result.data.callsign, /^Pilot-/);
   assert.equal(Object.hasOwn(result.data, 'email'), false);
@@ -127,7 +130,7 @@ test('profile validates callsigns and cosmetics, strips extra fields, and enforc
     equipped: {nest: 'nest_classic', trail: 'trail_none', ignored: 'discard-me'},
   }});
   assert.equal(result.response.status, 200);
-  assert.deepEqual(result.data.equipped, {nest: 'nest_classic', trail: 'trail_none'});
+  assert.deepEqual(result.data.equipped, S.DEFAULT_EQUIPPED);
 
   result = await api(db, {path: '/api/profile', method: 'POST', email: alice, json: {
     equipped: {nest: 'nest_moss', trail: 'trail_none'},
@@ -139,6 +142,124 @@ test('profile validates callsigns and cosmetics, strips extra fields, and enforc
   result = await api(db, {path: '/api/profile', method: 'POST', email: 'bob@example.test', json: {callsign: 'Swift Falcon 7'}});
   assert.equal(result.response.status, 409);
   assert.equal(result.data.error, 'callsign_taken');
+}));
+
+test('old two-slot saves normalize on reads and callsign-only profile writes', async t => usingDb(t, async db => {
+  const email = 'legacy@example.test';
+  await api(db, {path: '/api/me', email});
+  await db.prepare('UPDATE players SET equipped = ?').bind(JSON.stringify({
+    nest: 'nest_classic', trail: 'trail_none', ignored: 'discard-me',
+  })).run();
+  let result = await api(db, {path: '/api/me', email});
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data.equipped, S.DEFAULT_EQUIPPED);
+  result = await api(db, {path: '/api/profile', method: 'POST', email, json: {callsign: 'Brave Puffin'}});
+  assert.equal(result.response.status, 200);
+  assert.deepEqual(result.data.equipped, S.DEFAULT_EQUIPPED);
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT equipped FROM players').first()).equipped), S.DEFAULT_EQUIPPED);
+}));
+
+test('profile rejects locked, unknown, wrong-kind and malformed equipment in every slot', async t => usingDb(t, async db => {
+  const email = 'hats@example.test';
+  for (const equipped of [null, [], 'hat_none',
+    ...S.EQUIP_KINDS.flatMap(kind => ['unknown', null, 5, {}, [],
+      kind === 'hat' ? 'nest_classic' : 'hat_none',
+      kind === 'nest' ? 'nest_moss' : kind === 'trail' ? 'trail_sky' : 'hat_party',
+    ].map(value => ({...S.DEFAULT_EQUIPPED, [kind]: value}))),
+  ]) {
+    const result = await api(db, {path: '/api/profile', method: 'POST', email, json: {equipped}});
+    assert.equal(result.response.status, 400, JSON.stringify(equipped));
+    assert.equal(result.data.error, 'invalid_equipped');
+  }
+  assert.deepEqual(JSON.parse((await db.prepare('SELECT equipped FROM players').first()).equipped), S.DEFAULT_EQUIPPED);
+}));
+
+for (const milestone of [
+  {hat: 'hat_party', matches: 3}, {hat: 'hat_flower', dailyDays: 2},
+  {hat: 'hat_beanie', level: 3}, {hat: 'hat_pirate', wins: 3},
+  {hat: 'hat_viking', level: 5}, {hat: 'hat_crown', wins: 10},
+]) {
+  test(`${milestone.hat} unlocks at its milestone and persists when equipped`, async t => usingDb(t, async db => {
+    const email = 'hats@example.test';
+    await api(db, {path: '/api/me', email});
+    const m = milestone.dailyDays ? dailyMatch() : quickMatch({placement: milestone.wins ? 1 : 2});
+    if (milestone.level) {
+      await db.prepare('UPDATE players SET xp = ?').bind(S.xpForLevel(milestone.level) - S.xpForMatch(m, false)).run();
+    }
+    for (let n = 1; n < (milestone.matches || milestone.wins || milestone.dailyDays || 1); n++) {
+      const now = milestone.dailyDays ? NOW - DAY : NOW;
+      const result = await submit(db, {path: '/api/match', method: 'POST', email, now,
+        json: milestone.dailyDays ? dailyMatch(now) : m});
+      assert.equal(result.response.status, 200);
+      assert.ok(!result.data.cosmetics.includes(milestone.hat));
+    }
+    const equipped = {...S.DEFAULT_EQUIPPED, hat: milestone.hat};
+    let result = await api(db, {path: '/api/profile', method: 'POST', email, json: {equipped}});
+    assert.equal(result.response.status, 400);
+    assert.equal(result.data.error, 'invalid_equipped');
+    result = await submit(db, {path: '/api/match', method: 'POST', email, json: m});
+    assert.equal(result.response.status, 200);
+    assert.ok(result.data.unlocked.includes(milestone.hat));
+    assert.ok(result.data.cosmetics.includes(milestone.hat));
+    assert.ok(result.data.cosmetics.includes('hat_none'));
+    const me = await api(db, {path: '/api/me', email});
+    assert.deepEqual(result.data.cosmetics, me.data.cosmetics);
+    assert.equal(result.data.streak, me.data.stats.streak);
+    result = await api(db, {path: '/api/profile', method: 'POST', email,
+      json: {equipped: {...equipped, ignored: 'discard-me'}}});
+    assert.equal(result.response.status, 200);
+    assert.deepEqual(result.data.equipped, equipped);
+    assert.deepEqual(JSON.parse((await db.prepare('SELECT equipped FROM players').first()).equipped), equipped);
+    assert.deepEqual((await api(db, {path: '/api/me', email})).data.equipped, equipped);
+    result = await api(db, {path: '/api/profile', method: 'POST', email, json: {callsign: 'Brave Puffin'}});
+    assert.deepEqual(result.data.equipped, equipped);
+  }));
+}
+
+test('shared streak math handles empty, yesterday-only, gaps, duplicates and UTC calendar boundaries', () => {
+  for (const [days, today, expected] of [
+    [[], '2026-10-19', 0],
+    [['2026-10-19'], '2026-10-19', 1],
+    [['2026-10-18'], '2026-10-19', 1],
+    [['2026-10-17'], '2026-10-19', 0],
+    [['2026-10-15', '2026-10-17', '2026-10-18'], '2026-10-19', 2],
+    [['2026-10-19', '2026-10-17', '2026-10-18', '2026-10-18'], '2026-10-19', 3],
+    [['2026-12-30', '2026-12-31', '2027-01-01'], '2027-01-01', 3],
+    [['2028-02-28', '2028-02-29'], '2028-03-01', 2],
+  ]) assert.equal(S.streakFor(days, today), expected, `${today}: ${days}`);
+});
+
+test('me and match return player-specific streaks from daily scores, including gaps and replays', async t => usingDb(t, async db => {
+  const email = 'streak@example.test';
+  for (const offset of [-5, -3, -2]) {
+    const now = NOW + offset * DAY;
+    assert.equal((await submit(db, {path: '/api/match', method: 'POST', email, now, json: dailyMatch(now)})).response.status, 200);
+  }
+  await submit(db, {path: '/api/match', method: 'POST', email: 'other@example.test',
+    now: NOW - DAY, json: dailyMatch(NOW - DAY)});
+  let me = await api(db, {path: '/api/me', email});
+  assert.equal(me.data.stats.streak, 0);
+  let result = await submit(db, {path: '/api/match', method: 'POST', email,
+    json: dailyMatch(NOW - DAY)});
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.streak, 3);
+  me = await api(db, {path: '/api/me', email});
+  assert.deepEqual(me.data.stats, {matches: 4, wins: 4, dailyDays: 4, streak: 3});
+  assert.equal(me.data.daily.played, false);
+  result = await submit(db, {path: '/api/match', method: 'POST', email, json: quickMatch()});
+  assert.equal(result.response.status, 200);
+  assert.equal(result.data.streak, 3);
+  for (const counted of [true, false]) {
+    result = await submit(db, {path: '/api/match', method: 'POST', email, json: dailyMatch()});
+    assert.equal(result.response.status, 200);
+    assert.equal(result.data.counted, counted);
+    assert.equal(result.data.streak, 4);
+    me = await api(db, {path: '/api/me', email});
+    assert.equal(me.data.stats.streak, 4);
+    assert.deepEqual(result.data.cosmetics, me.data.cosmetics);
+  }
+  assert.equal((await api(db, {path: '/api/me', email, now: NOW + DAY})).data.stats.streak, 4);
+  assert.equal((await api(db, {path: '/api/me', email, now: NOW + 2 * DAY})).data.stats.streak, 0);
 }));
 
 test('daily endpoint and every shared match plausibility cap are enforced', async t => usingDb(t, async db => {
@@ -240,13 +361,13 @@ test('daily counting, XP, levels, and newly unlocked cosmetics use SkyShared', a
   ));
 
   const me = await api(db, {path: '/api/me', email});
-  assert.deepEqual(me.data.stats, {matches: 2, wins: 2, dailyDays: 1});
+  assert.deepEqual(me.data.stats, {matches: 2, wins: 2, dailyDays: 1, streak: 1});
   assert.deepEqual(me.data.daily, {date: dateAt(), played: true, score: S.score(firstMatch), rank: 1});
   const equipped = await api(db, {path: '/api/profile', method: 'POST', email, json: {
     equipped: {nest: 'nest_moss', trail: 'trail_coral'},
   }});
   assert.equal(equipped.response.status, 200);
-  assert.deepEqual(equipped.data.equipped, {nest: 'nest_moss', trail: 'trail_coral'});
+  assert.deepEqual(equipped.data.equipped, {nest: 'nest_moss', trail: 'trail_coral', hat: 'hat_none'});
 }));
 
 test('concurrent daily submissions grant one counted score and preserve both XP awards', async t => usingDb(t, async db => {

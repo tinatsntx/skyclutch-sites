@@ -57,7 +57,7 @@ async function playerFor(db, hash, now) {
       const callsign = `Pilot-${id.replaceAll('-', '').slice(0, 10)}`;
       await statement(db, `INSERT OR IGNORE INTO players
         (id,email_hash,callsign,callsign_lc,xp,equipped,created_at,last_seen) VALUES (?,?,?,?,0,?,?,?)`,
-      id, hash, callsign, callsign.toLowerCase(), JSON.stringify(S.DEFAULT_EQUIPPED), now, now).run();
+      id, hash, callsign, callsign.toLowerCase(), JSON.stringify(S.normalizeEquip(S.DEFAULT_EQUIPPED)), now, now).run();
       player = await statement(db, 'SELECT * FROM players WHERE email_hash = ?', hash).first();
     }
     if (!player) fail(503, 'try_again');
@@ -65,12 +65,14 @@ async function playerFor(db, hash, now) {
   await statement(db, 'UPDATE players SET last_seen = ? WHERE id = ?', now, player.id).run();
   return player;
 }
-async function statsFor(db, player) {
+const dailyDates = (db, player) => statement(db, 'SELECT date FROM daily_scores WHERE player_id = ?', player.id);
+async function statsFor(db, player, now) {
   const counts = await statement(db, `SELECT COUNT(*) AS matches,
     COALESCE(SUM(CASE WHEN placement = 1 THEN 1 ELSE 0 END),0) AS wins
     FROM matches WHERE player_id = ?`, player.id).first();
-  const days = await statement(db, 'SELECT COUNT(*) AS n FROM daily_scores WHERE player_id = ?', player.id).first();
-  return {matches: counts.matches, wins: counts.wins, dailyDays: days.n, level: S.levelForXp(player.xp)};
+  const days = (await dailyDates(db, player).all()).results.map(row => row.date);
+  return {matches: counts.matches, wins: counts.wins, dailyDays: days.length,
+    streak: S.streakFor(days, dateAt(now)), level: S.levelForXp(player.xp)};
 }
 async function dailyRank(db, date, playerId) {
   const row = await statement(db, `SELECT 1 + (SELECT COUNT(*) FROM daily_scores d
@@ -80,22 +82,27 @@ async function dailyRank(db, date, playerId) {
   return row;
 }
 async function me(db, player, now) {
-  const stats = await statsFor(db, player);
+  const stats = await statsFor(db, player, now);
   const date = dateAt(now), daily = await dailyRank(db, date, player.id);
   return {signedIn: true, callsign: player.callsign, xp: player.xp, level: stats.level,
-    cosmetics: S.unlocksFor(stats), equipped: JSON.parse(player.equipped),
-    stats: {matches: stats.matches, wins: stats.wins, dailyDays: stats.dailyDays},
+    cosmetics: S.unlocksFor(stats), equipped: S.normalizeEquip(JSON.parse(player.equipped)),
+    stats: {matches: stats.matches, wins: stats.wins, dailyDays: stats.dailyDays, streak: stats.streak},
     daily: {date, played: !!daily, score: daily?.score ?? null, rank: daily?.rank ?? null}};
 }
 
 async function profile(db, player, input, now) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'invalid');
   const callsign = input.callsign === undefined ? player.callsign : input.callsign;
-  const equipped = input.equipped === undefined ? JSON.parse(player.equipped) : input.equipped;
   if (!S.validCallsign(callsign)) fail(400, 'invalid_callsign');
-  if (!S.validEquip(equipped, S.unlocksFor(await statsFor(db, player)))) fail(400, 'invalid_equipped');
-  // Persist only the validated slots, never arbitrary extra properties supplied by a caller.
-  const cleanEquip = {nest: equipped.nest, trail: equipped.trail};
+  const equipped = input.equipped === undefined ? JSON.parse(player.equipped) : input.equipped;
+  // Missing slots in old saves get defaults; explicitly malformed updates still fail validation.
+  if (input.equipped !== undefined && (!equipped || typeof equipped !== 'object' || Array.isArray(equipped) ||
+      S.EQUIP_KINDS.some(kind => Object.hasOwn(equipped, kind) && typeof equipped[kind] !== 'string'))) {
+    fail(400, 'invalid_equipped');
+  }
+  const cleanEquip = S.normalizeEquip(equipped);
+  if (!S.validEquip(cleanEquip, S.unlocksFor(await statsFor(db, player, now)))) fail(400, 'invalid_equipped');
+  // Normalization keeps only the validated slots, never arbitrary extra properties supplied by a caller.
   try {
     await statement(db, 'UPDATE players SET callsign = ?, callsign_lc = ?, equipped = ? WHERE id = ?',
       callsign, callsign.toLowerCase(), JSON.stringify(cleanEquip), player.id).run();
@@ -175,6 +182,7 @@ async function match(db, player, m, now) {
     statement(db, `UPDATE attempts SET used_at = ? WHERE id = ?
       AND EXISTS (SELECT 1 FROM matches WHERE id = ?)`, now, m.attemptId, id),
     statement(db, 'SELECT used_at FROM attempts WHERE id = ?', m.attemptId),
+    dailyDates(db, player),
   ]);
   if (results[1].meta.changes === 0) {
     if (results[7].results[0]?.used_at !== null) invalidAttempt();
@@ -187,7 +195,8 @@ async function match(db, player, m, now) {
   const owned = S.unlocksFor(after);
   await db.batch(owned.map(item => statement(db,
     'INSERT OR IGNORE INTO unlocks (player_id,item,at) VALUES (?,?,?)', player.id, item, now)));
-  return {xpGained: saved.xp_gained, xp: after.xp, level: after.level, unlocked,
+  return {xpGained: saved.xp_gained, xp: after.xp, level: after.level, unlocked, cosmetics: owned,
+    streak: S.streakFor(results[8].results.map(row => row.date), dateAt(now)),
     counted: !!saved.counted, rank: date ? (await dailyRank(db, date, player.id))?.rank ?? null : null, score};
 }
 
