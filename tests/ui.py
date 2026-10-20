@@ -4,7 +4,8 @@ ROOT=Path(__file__).resolve().parents[1]
 URL=(ROOT/'game'/'index.html').as_uri(); OUT=str(ROOT/'tests'/'out'); Path(OUT).mkdir(exist_ok=True); errs=[]
 with sync_playwright() as pw:
     b=pw.chromium.launch()
-    pg=b.new_page(viewport={'width':1280,'height':800})
+    SEEN="try{localStorage.setItem('skyclutch.story','1')}catch(e){}"  # the first-launch storybook is covered by tests/phase2.py
+    pg=b.new_page(viewport={'width':1280,'height':800}); pg.add_init_script(SEEN)
     pg.on('pageerror',lambda e: errs.append('desk: '+str(e)))
     pg.goto(URL); pg.wait_for_timeout(1500)
     pg.screenshot(path=f'{OUT}/ui_menu_desktop.png')
@@ -24,7 +25,7 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(40000)
     res=pg.evaluate("()=>!document.getElementById('results').hidden")
     pg.screenshot(path=f'{OUT}/ui_results.png')
-    m=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True)
+    m=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True); m.add_init_script(SEEN)
     m.on('pageerror',lambda e: errs.append('mob: '+str(e)))
     m.goto(URL); m.wait_for_timeout(1500)
     m.screenshot(path=f'{OUT}/ui_menu_mobile.png',full_page=False)

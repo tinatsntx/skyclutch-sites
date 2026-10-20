@@ -13,6 +13,7 @@ def watch(pg,tag,errs,reqs):
     pg.on('console',lambda m: errs.append(f'{tag} console: {m.text}') if m.type=='error' else None)
     pg.on('request',lambda r: reqs.append(r.url) if not r.url.startswith(('file:','data:','blob:')) else None)
 def gt(pg): return pg.evaluate('SKY.view.g.t')
+SEEN="try{localStorage.setItem('skyclutch.story','1')}catch(e){}"  # the first-launch storybook is covered by tests/phase2.py
 def shot(pg,name): pg.screenshot(path=str(OUT/f'phase1_{name}.png'))
 
 with sync_playwright() as pw:
@@ -20,7 +21,7 @@ with sync_playwright() as pw:
     errs=[]; reqs=[]
 
     # ---------- desktop ----------
-    pg=b.new_page(viewport={'width':1280,'height':800}); watch(pg,'desk',errs,reqs)
+    pg=b.new_page(viewport={'width':1280,'height':800}); pg.add_init_script(SEEN); watch(pg,'desk',errs,reqs)
     pg.goto(URL); pg.wait_for_timeout(1200)
     st=pg.evaluate('SKY.audio.state()')
     check('audio waits for a gesture',st['ctx']=='none',st)
@@ -125,7 +126,7 @@ with sync_playwright() as pw:
     pg.close()
 
     # ---------- phone ----------
-    m=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True); watch(m,'mob',errs,reqs)
+    m=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True); m.add_init_script(SEEN); watch(m,'mob',errs,reqs)
     m.add_init_script("window.__vib=[];navigator.vibrate=p=>{window.__vib.push(p);return true;};")
     m.goto(URL); m.wait_for_timeout(1200)
     m.tap('#btnMenuSet'); m.wait_for_timeout(300)

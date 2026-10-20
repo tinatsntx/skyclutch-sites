@@ -56,10 +56,12 @@ def play_daily(page, wait_ms=7000, again=False):
 try:
     with sync_playwright() as pw:
         b = pw.chromium.launch()
+        def new_ctx(**kw):  # the first-launch storybook is covered by tests/phase2.py
+            c = b.new_context(**kw); c.add_init_script("try{localStorage.setItem('skyclutch.story','1')}catch(e){}"); return c
         today = json.loads(urllib.request.urlopen(BASE + '/api/daily').read())
 
         # Guest: full play works, sign-in offered, nothing posted to /api/match, events reach the server.
-        g = b.new_context(viewport={'width': 1280, 'height': 800}).new_page(); watch(g, 'guest')
+        g = new_ctx(viewport={'width': 1280, 'height': 800}).new_page(); watch(g, 'guest')
         g.goto(BASE + '/'); g.wait_for_timeout(1500)
         check(g.text_content('#pName').strip() == 'Guest', 'guest: menu shows Guest')
         check(g.is_visible('#lnkSign'), 'guest: sign-in link visible when backend answers')
@@ -72,7 +74,7 @@ try:
         g.screenshot(path=str(OUT / 'e2e_guest_results.png'))
 
         # Alice: signed in, first daily counts and ranks, replay does not count.
-        a = signed_in(b.new_context(viewport={'width': 1280, 'height': 800}), ALICE).new_page(); watch(a, 'alice')
+        a = signed_in(new_ctx(viewport={'width': 1280, 'height': 800}), ALICE).new_page(); watch(a, 'alice')
         a.goto(BASE + '/'); a.wait_for_timeout(1500)
         call_a = a.text_content('#pName').strip()
         check(call_a.startswith('Pilot-') and '@' not in call_a, f'alice: generated callsign shown ({call_a})')
@@ -90,7 +92,7 @@ try:
         check('count' in a.text_content('#results').lower(), 'alice: results say the replay does not count')
 
         # Bob: second player on the board; rename works and shows on the leaderboard.
-        bc = signed_in(b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True), BOB)
+        bc = signed_in(new_ctx(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True), BOB)
         bp = bc.new_page(); watch(bp, 'bob')
         bp.goto(BASE + '/'); bp.wait_for_timeout(1500)
         r = bp.evaluate("()=>fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({callsign:'Swift Falcon 42'})}).then(r=>r.status)")
@@ -112,7 +114,7 @@ try:
         check(bp.evaluate('()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth'), 'bob (phone): no horizontal scroll')
 
         # Admin page: owner sees the stop-rule numbers, others see "Owner only."
-        o = signed_in(b.new_context(), OWNER).new_page(); watch(o, 'owner')
+        o = signed_in(new_ctx(), OWNER).new_page(); watch(o, 'owner')
         ret = None
         o.goto(BASE + '/admin.html'); o.wait_for_timeout(1200)
         ret = api(o, '/api/admin/retention')

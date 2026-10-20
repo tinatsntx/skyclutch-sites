@@ -29,9 +29,10 @@ def visible(pg,sel): return pg.eval_on_selector(sel,'e=>!e.hidden&&e.offsetParen
 
 with sync_playwright() as pw:
     b=pw.chromium.launch()
+    SEEN="try{localStorage.setItem('skyclutch.story','1')}catch(e){}"  # the first-launch storybook is covered by tests/phase2.py
 
     # 1) guest, backend down: every /api/* aborts
-    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); errs=watch(pg,'down'); api_hits=[]
+    ctx=b.new_context(viewport={'width':1280,'height':800}); ctx.add_init_script(SEEN); pg=ctx.new_page(); errs=watch(pg,'down'); api_hits=[]
     def abort(route): api_hits.append(route.request.url); route.abort()
     pg.route('**/api/**',abort)
     pg.goto(BASE+'/index.html'); pg.wait_for_timeout(1200)
@@ -57,7 +58,7 @@ with sync_playwright() as pw:
     ctx.close()
 
     # 2) signed in (mock): attempt flow, daily submit, replay not counted, callsign selects, event queue semantics
-    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); errs=watch(pg,'signed')
+    ctx=b.new_context(viewport={'width':1280,'height':800}); ctx.add_init_script(SEEN); pg=ctx.new_page(); errs=watch(pg,'signed')
     posts={'match':[],'start':[],'events':[],'beacons':[],'profile':[]}; st={'counted':True,'start_fail':False,'hold':False,'held':[],'ev_status':None,'n':0}
     CS='Pilot-0a1b2c3d4e'
     me={'signedIn':True,'callsign':CS,'xp':120,'level':2,'cosmetics':['nest_classic','nest_moss','trail_none'],
@@ -175,7 +176,7 @@ with sync_playwright() as pw:
     ctx.close()
 
     # 3) guest with a reachable backend: local progression + sign-in prompt, no match post
-    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); errs=watch(pg,'guest'); gp=[]
+    ctx=b.new_context(viewport={'width':1280,'height':800}); ctx.add_init_script(SEEN); pg=ctx.new_page(); errs=watch(pg,'guest'); gp=[]
     def gmock(route):
         path=route.request.url.split('?')[0][len(BASE):]
         if path=='/api/match': gp.append(1)
@@ -192,7 +193,7 @@ with sync_playwright() as pw:
     ctx.close()
 
     # 4) file://: zero network requests (fonts are only injected over http); queue still fills (capped)
-    ctx=b.new_context(viewport={'width':1280,'height':800}); pg=ctx.new_page(); errs=watch(pg,'file'); out=[]
+    ctx=b.new_context(viewport={'width':1280,'height':800}); ctx.add_init_script(SEEN); pg=ctx.new_page(); errs=watch(pg,'file'); out=[]
     pg.on('request',lambda r: out.append(r.url) if not r.url.startswith('file:') else None)
     pg.goto((GAME/'index.html').as_uri()); pg.wait_for_timeout(1000)
     play_and_end(pg,'#btnDaily')
