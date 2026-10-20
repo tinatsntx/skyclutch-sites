@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}body{margin:0}</style></head><body><title>Skyclutch</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>[hidden]{display:none!important}body{margin:0}</style></head><body><title>Skyclutch</title>
 <script>/* Google Fonts only over http(s): file:// makes zero network requests (fallback fonts are in the CSS stacks). */
 if(location.protocol!=='file:')[['preconnect','https://fonts.googleapis.com'],['preconnect','https://fonts.gstatic.com',1],['stylesheet','https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bungee&display=swap']].forEach(([r,h,c])=>{const l=document.createElement('link');l.rel=r;l.href=h;if(c)l.crossOrigin='anonymous';document.head.appendChild(l);});
 </script>
@@ -23,8 +23,15 @@ if(location.protocol!=='file:')[['preconnect','https://fonts.googleapis.com'],['
 }
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--void-deep);color:var(--ink);font-family:var(--f-body);overflow:hidden;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--void-deep);cursor:crosshair}
+/* phones: no double-tap zoom on any control, no long-press callout or text selection on the play area */
+button,a,label,select,input,summary,[role="switch"]{touch-action:manipulation}
+#cv,.touch,.touch *,.hud,.hud *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.touch,.touch .tb,.touch .joy{touch-action:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+@media (pointer:coarse),(hover:none){input,select,textarea{font-size:16px!important}}
+body.touchmode input,body.touchmode select,body.touchmode textarea{font-size:16px!important}
 button{font:inherit;color:inherit}
 button:focus-visible{outline:2px solid var(--egg);outline-offset:2px}
 kbd{font-family:var(--f-body);font-weight:700;font-size:.78em;padding:.08em .42em;border-radius:4px;border:1px solid rgba(244,239,228,.28);background:rgba(244,239,228,.08)}
@@ -83,12 +90,21 @@ kbd{font-family:var(--f-body);font-weight:700;font-size:.78em;padding:.08em .42e
 .touch{position:fixed;inset:0;pointer-events:none}
 .joy{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(244,239,228,.3);background:rgba(244,239,228,.06);transform:translate(-50%,-50%)}
 .joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(244,239,228,.35)}
+/* right-thumb aim stick: team-coloured ring under the thumb; the knob lights up while it fires */
+.joy.aimj{border-color:var(--tc,#4cc9f0);background:rgba(12,21,40,.18);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.joy.aimj i{background:var(--tc,#4cc9f0);opacity:.45}
+.joy.aimj.on i{opacity:.9;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.joy.aimj::after{content:"";position:absolute;inset:34%;border-radius:50%;border:1px dashed rgba(244,239,228,.35)}
+.joy.pop{animation:jpop .14s ease-out}
+@keyframes jpop{from{transform:translate(-50%,-50%) scale(.7);opacity:.3}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+body.calm .joy.pop{animation:none}
+@media (prefers-reduced-motion:reduce){.joy.pop{animation:none}}
 .tbtns{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:58px 58px 72px;gap:9px;pointer-events:auto;align-items:end}
 .tb{position:relative;width:58px;height:58px;border-radius:50%;background:var(--panel);border:2px solid rgba(244,239,228,.25);font-family:var(--f-display);font-size:10px;letter-spacing:.02em;touch-action:none;overflow:hidden;padding:0}
 .tb::after{content:"";position:absolute;inset:0;background:conic-gradient(rgba(8,12,22,.72) calc(var(--cd,0)*360deg),transparent 0);pointer-events:none}
 .tb.fire{width:72px;height:72px;border-color:#4cc9f0;color:#bfefff;grid-column:3;grid-row:1/span 2;align-self:center}
 .tb.act{background:rgba(244,197,66,.3)}
-.touch-hint{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--ink-dim)}
+.touch-hint{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));font-size:12px;line-height:1.4;color:var(--ink-dim);max-width:calc(100vw - 268px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));min-width:112px;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 body.touchmode .abar,body.touchmode .kbonly{display:none}
 body.touchmode .mini{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto;width:96px;height:96px}
 body.touchmode .prompt{bottom:auto;top:calc(172px + env(safe-area-inset-top,0px))}
@@ -306,9 +322,28 @@ body.calm .emb{transition:none}
 body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.new .qc,body.calm .perfect.pop{animation:none}
 @media (max-width:560px){.today{padding:8px 10px}.q{font-size:12.5px}.qtog{min-height:38px;padding:4px 12px}.flame{min-height:30px}.trow{gap:6px}.qlong{display:none}}
 .qshort{display:none}@media (max-width:560px){.qshort{display:inline}}
-/* phones: keep Play and the daily in reach while the intro and hero cards scroll */
-@media (max-width:560px){#menu .card>.btns{position:sticky;bottom:0;z-index:5;margin:0 -16px -18px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgb(13,22,40);box-shadow:0 -12px 16px rgba(13,22,40,.92);border-top:1px solid var(--panel-line);border-radius:0 0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#menu .card>.btns .btn{width:100%;min-width:0}#menu .card>.btns #btnWatch,#menu .card>.btns #btnStory{min-height:0;padding:7px 10px;font-size:14px}}
+/* menu buttons: one flex row on desktop (the two groups melt into it) */
+.mbar,.mmore{display:contents}
+.about,.hsel{display:none}
+/* phones: the bird picker comes right after the tagline and today's strip and is never covered. Only Play and the daily are pinned,
+   in one slim row that is the card's last item (sticky), so content ends above it instead of hiding under it. */
+@media (max-width:560px){
+  #menu.overlay{padding-bottom:0}#menu .card{padding-bottom:0}
+  #menu .card>*{order:20}
+  #menu .card>.eyebrow{order:1}#menu .card>.title{order:2}#menu .card>.tag{order:3}#menu .card>.today{order:4}
+  #menu .card>.pick-h{order:5}#menu .card>.heroes{order:6}#menu .card>.hsel{order:7}
+  #menu .card>.btns{display:contents}
+  #menu .mmore{order:8;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #menu .mmore .btn{width:100%;min-width:0;min-height:44px;padding:7px 10px;font-size:14px}#menu .mmore #btnFriends{grid-column:1/-1}
+  #menu .card>.about{order:9;display:block;justify-self:start;min-height:32px}
+  #menu .card>.intro{order:10;margin:0}#menu .card>.merge{order:11}
+  #menu .card:not(.about-open)>.intro,#menu .card:not(.about-open)>.merge{display:none}
+  #menu .mbar{order:99;position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));background:rgb(13,22,40);box-shadow:0 -10px 14px rgba(13,22,40,.92);border-top:1px solid var(--panel-line);border-radius:0 0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #menu .mbar .btn{width:100%;min-width:0;min-height:48px;padding:6px 10px}#menu .mbar #btnDaily{font-size:14px;line-height:1.1}#menu .mbar #btnDaily small{margin-top:1px}
+  .hero{padding:6px 6px 8px;gap:2px;justify-items:center;text-align:center}
+  .hero .hd{display:none}.hero .hpor{height:58px;margin:-2px 0 0}.hero .hn{font-size:13px}.hero .hr{font-size:10px;letter-spacing:.05em}
+  .hsel{display:block;margin:-8px 0 0;font-size:12.5px;line-height:1.4;color:var(--ink-dim);min-height:2.8em}.hsel b{color:var(--ink)}
+}
 @media (max-width:350px){.qdots{display:none}}
 </style>
 <style>
@@ -319,8 +354,8 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
 .room-card select{min-height:44px;max-width:100%;padding:8px;border-radius:8px;background:#111d30;color:var(--ink);border:1px solid var(--panel-line);font:inherit}
 .room-seats{padding:0;list-style:none;display:grid;gap:8px}.room-seats li{padding:10px;border:1px solid var(--panel-line);border-radius:10px}
 .room-note{font-size:13px;color:var(--ink-dim)}.room-status{min-height:22px;color:#bff1df}
-#roomBanner{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:90vw;padding:7px 12px;border-radius:12px;background:rgba(13,22,40,.9);border:1px solid #55cbbd;color:var(--ink);font:700 12px var(--f-body);z-index:8;pointer-events:none}
-@media(max-width:560px){#menu .card>.btns #btnFriends{grid-column:1/-1;min-height:40px;padding:7px 10px;font-size:14px}#roomBanner{bottom:auto;top:43%;font-size:11px}}
+#roomBanner{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:90vw;padding:7px 12px;border-radius:12px;background:rgba(13,22,40,.9);border:1px solid #55cbbd;color:var(--ink);font:700 12px var(--f-body);z-index:8;pointer-events:none}
+@media(max-width:560px){#roomBanner{bottom:auto;top:43%;font-size:11px}}
 </style>
 
 <canvas id="cv" aria-label="Skyclutch game world"></canvas>
@@ -360,7 +395,8 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
 
 <div id="touch" class="touch" hidden>
   <div id="joy" class="joy" hidden><i id="joyK"></i></div>
-  <div class="touch-hint" id="touchHint">Drag on the left side to move</div>
+  <div id="aimJoy" class="joy aimj" hidden><i id="aimK"></i></div>
+  <div class="touch-hint" id="touchHint">Left thumb moves · right thumb drags to aim and fire · tap FIRE to auto-aim</div>
   <div class="tbtns">
     <button class="tb" id="tbSkill">SKILL</button>
     <button class="tb" id="tbUlt">ULT</button>
@@ -383,6 +419,7 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
     <button class="ib mgear" id="btnMenuSet" type="button" data-q="1" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.8"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.6v2.8M12 18.6v2.8M2.6 12h2.8M18.6 12h2.8M5.4 5.4l2 2M16.6 16.6l2 2M5.4 18.6l2-2M16.6 7.4l2-2"/></svg></button>
     <h1 class="title">SKYCLUTCH</h1>
     <p class="tag">Guard your eggs. Outlast the crumble.</p>
+    <button class="lnk about" id="btnAbout" type="button" aria-expanded="false" aria-controls="aboutMerge">About the Clutch</button>
     <p class="intro">Once a year the wind that holds up the Sky Isles fades, and the islands crumble. Four flocks land on the last one with their eggs. Only a nest still standing when the wind returns gets to hatch.</p>
     <div class="today" id="today">
       <div class="trow">
@@ -393,20 +430,21 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
       <ul class="qlist" id="qList"></ul>
       <p class="tnote" id="tNote">New quests every day at 00:00 UTC. Any match counts.</p>
     </div>
-    <ul class="merge">
+    <ul class="merge" id="aboutMerge">
       <li><span class="chip hok"></span><div><b>Heroes and roosts</b><span>Pick a bird with a skill and a big move, grow stronger as the day goes on, and keep your Beacon Roost standing over the nest.</span></div></li>
       <li><span class="chip ff"></span><div><b>Caravans and the crumble</b><span>Crack crates dropped by passing sky caravans for better blasters, vests and berry medkits, and stay ahead of the crumbling edge with your flockmate.</span></div></li>
       <li><span class="chip egg"></span><div><b>Eggs are your flock's future</b><span>Every bird you warm back up costs one egg. Topple a rival roost to crack one of their eggs and carry off the rest.</span></div></li>
     </ul>
     <p class="pick-h" id="pickH">Choose your hero</p>
     <div class="heroes" id="heroPick" role="group" aria-labelledby="pickH"></div>
+    <p class="hsel" id="heroSel" aria-live="polite"></p>
     <p class="controls" id="ctlText"><kbd>WASD</kbd> move · mouse aim · click fire · <kbd>Space</kbd> skill · <kbd>F</kbd> ultimate · <kbd>H</kbd> medkit · hold <kbd>R</kbd> to move your nest</p>
     <div class="btns">
-      <button class="btn primary" id="btnPlay">Play</button>
-      <button class="btn" id="btnDaily">Daily challenge<small id="dDate"></small></button>
-      <button class="btn friend" id="btnFriends" type="button">Play with a friend</button>
+      <div class="mbar" id="mBar"><button class="btn primary" id="btnPlay">Play</button>
+      <button class="btn" id="btnDaily">Daily challenge<small id="dDate"></small></button></div>
+      <div class="mmore" id="mMore"><button class="btn friend" id="btnFriends" type="button">Play with a friend</button>
       <button class="btn" id="btnWatch">Watch bots</button>
-      <button class="btn ghost" id="btnStory" type="button">Story</button>
+      <button class="btn ghost" id="btnStory" type="button">Story</button></div>
     </div>
     <p class="record" id="record">Last team standing wins. If the final ground holds, the team with the most eggs wins.</p>
     <p class="record" id="dailyLine"></p>
@@ -1865,12 +1903,35 @@ function render(g,time,dt){
   for(const c of g.crates){if(c.kind!=='drop')continue;if(c.id>view.dropId){view.dropId=c.id;sfx('caravan');}const X=ox+c.x*U,Y=oy+c.y*U;// a sky caravan drones over when a drop appearsif(X<-U*2||X>W+U*2||Y<-U*4||Y>H+U*2)continue;
     const gr=ctx.createLinearGradient(X,Y-U*4,X,Y);gr.addColorStop(0,'rgba(244,197,66,0)');gr.addColorStop(1,'rgba(244,197,66,.35)');
     ctx.fillStyle=gr;ctx.fillRect(X-U*0.3,Y-U*4,U*0.6,U*4);}
+  drawAim(g,ox,oy,U,time);
   const L=view.lbl;for(let j=0;j<L.length;j+=3)drawLabel(g,L[j],L[j+1],L[j+2],U);// names and HP stay readable above canopies
   drawTalk(g,ox,oy,U,time);
   ctx.textAlign='center';ctx.font=`700 ${Math.round(U*0.32)}px "Atkinson Hyperlegible",sans-serif`;
   for(let k2=g.texts.length-1;k2>=0;k2--){const tx=g.texts[k2];tx.t+=dt;if(tx.t>1.2){g.texts.splice(k2,1);continue;}
     const X=ox+tx.x*U,Y=oy+(tx.y-tx.t*0.9)*U;ctx.globalAlpha=1-tx.t/1.2;ctx.lineWidth=Math.max(2,U*0.08);ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(tx.text,X,Y);ctx.fillStyle=tx.color;ctx.fillText(tx.text,X,Y);}
   ctx.globalAlpha=1;
+}
+function drawAim(g,ox,oy,U,time){// touch aim feedback, render-only (reads state, never g.rng): a dotted arrow to the hero's range while the right thumb aims, else a soft ring on what FIRE will hit
+  view.aimDraw=null;
+  if(input.mode!=='touch'||view.mode!=='playing'||g.humanId<0||g.over)return;
+  const p=g.players[g.humanId];if(!p||p.st!==0||p.fallT>0)return;
+  const calm=settings.calm;ctx.save();ctx.lineCap='round';
+  if(stickAim()){const A=input.aim,a=A.ang,ca=Math.cos(a),sa=Math.sin(a),R=p.hero.range*U,X=ox+p.x*U,Y=oy+p.y*U-U*0.18,r0=U*0.5,r1=Math.max(r0+U*0.4,R-U*0.32);
+    const fade=A.active?1:Math.max(0,Math.min(1,(A.hold-performance.now())/AIM_HOLD)),al=(A.fire?0.95:0.7)*(0.3+0.7*fade);
+    const line=(w,c)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(X+ca*r0,Y+sa*r0);ctx.lineTo(X+ca*r1,Y+sa*r1);ctx.stroke();};
+    ctx.setLineDash([U*0.16,U*0.2]);ctx.lineDashOffset=calm?0:-((time*U*1.6)%(U*0.36));
+    ctx.globalAlpha=al*0.55;line(Math.max(5,U*0.16),'rgba(8,12,22,.8)');ctx.globalAlpha=al;line(Math.max(3,U*0.09),p.color);ctx.setLineDash([]);
+    const hx=X+ca*R,hy=Y+sa*R,hw=U*0.26,hl=U*0.42;// arrowhead at the end of the hero's range
+    ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx-ca*hl-sa*hw,hy-sa*hl+ca*hw);ctx.lineTo(hx-ca*hl*0.62,hy-sa*hl*0.62);ctx.lineTo(hx-ca*hl+sa*hw,hy-sa*hl-ca*hw);ctx.closePath();
+    ctx.fillStyle=p.color;ctx.strokeStyle='rgba(8,12,22,.75)';ctx.lineWidth=Math.max(1.5,U*0.04);ctx.fill();ctx.stroke();
+    view.aimDraw={kind:'line',ang:a,len:p.hero.range,fire:!!A.fire,color:p.color};}
+  else{const t=autoTarget(g,p);
+    if(t){const tw=!!t.tower,TX=ox+t.x*U,TY=oy+t.y*U-(tw?U*0.7:U*0.2),r=U*(tw?0.78:0.5)*(calm?1:1+0.07*Math.sin(time*5));
+      ctx.beginPath();for(let k=0;k<4;k++){const a0=k*TAU/4+0.3;ctx.moveTo(TX+Math.cos(a0)*r,TY+Math.sin(a0)*r);ctx.arc(TX,TY,r,a0,a0+TAU/4-0.6);}
+      ctx.globalAlpha=0.45;ctx.strokeStyle='rgba(8,12,22,.9)';ctx.lineWidth=Math.max(4,U*0.12);ctx.stroke();
+      ctx.globalAlpha=0.8;ctx.strokeStyle=p.color;ctx.lineWidth=Math.max(2,U*0.06);ctx.stroke();
+      view.aimDraw={kind:'marker',x:t.x,y:t.y,target:t.p?t.p.id:-1,tower:tw?t.tower.id:-1,color:p.color};}}
+  ctx.restore();if(view.aimDraw)view.aimN=(view.aimN|0)+1;
 }
 function prewarm(g){// build this match's hero, shield and tower sprites up front so the first frames don't hitch
   if(!view.sp)return;
@@ -2408,20 +2469,26 @@ function updateHud(g,dt){
 /* ================= input ================= */
 const keys={};
 const input={mode:'mouse',mouse:{x:0,y:0,down:false},skill:false,ult:false,med:false,
-  touch:{active:false,id:null,bx:0,by:0,jx:0,jy:0,fire:false,nest:false}};
+  touch:{active:false,id:null,bx:0,by:0,jx:0,jy:0,fire:false,nest:false},
+  aim:{active:false,id:null,bx:0,by:0,dx:0,dy:0,on:false,fire:false,ang:0,hold:0},// right-thumb aim stick; on: it has a direction; hold: until when (ms) a released stick still aims SKILL and ULT
+  lastTouch:-1e9,used:0};// used: bit 1 move stick, bit 2 aim stick (the touch hint goes once both were tried)
+const AIM_DEAD=12,AIM_R=48,AIM_HOLD=1200;// aim stick: px dead zone before it fires, px knob travel, ms the last aim is kept after release
+function stickAim(){const A=input.aim;return A.on&&(A.active||performance.now()<A.hold);}
+function autoTarget(g,p){// what FIRE auto-aims at: the nearest rival in sight, else a rival tower in range
+  const en=nearestEnemy(g,p,p.hero.range+1,true);if(en)return{x:en.x,y:en.y,p:en};
+  const t=g.teams.find(o=>o.id!==p.team&&o.nest.alive&&o.tower.hp>0&&Math.hypot(o.nest.tx+0.5-p.x,o.nest.ty+0.5-p.y)<p.hero.range);
+  return t?{x:t.nest.tx+0.5,y:t.nest.ty+0.5,tower:t}:null;}
 function screenToWorld(x,y){const U=view.U;return{x:(x*view.dpr-view.W/2)/U+view.cam.x,y:(y*view.dpr-view.H/2)/U+view.cam.y};}
 function humanCtl(g){
-  const p=g.players[g.humanId];if(!p||p.st!==0)return;const c=p.ctl,T=input.touch;
+  const p=g.players[g.humanId];if(!p||p.st!==0)return;const c=p.ctl,T=input.touch,A=input.aim;
   let mx=0,my=0;
   if(keys.KeyA||keys.ArrowLeft)mx--;if(keys.KeyD||keys.ArrowRight)mx++;if(keys.KeyW||keys.ArrowUp)my--;if(keys.KeyS||keys.ArrowDown)my++;
   if(T.active){mx=T.jx;my=T.jy;}
   c.mx=mx;c.my=my;
   if(input.mode==='mouse'){const w=screenToWorld(input.mouse.x,input.mouse.y);c.aim=Math.atan2(w.y-p.y,w.x-p.x);}
-  else{const en=nearestEnemy(g,p,p.hero.range+1,true);
-    if(en)c.aim=Math.atan2(en.y-p.y,en.x-p.x);
-    else{const t=g.teams.find(o=>o.id!==p.team&&o.nest.alive&&o.tower.hp>0&&Math.hypot(o.nest.tx+0.5-p.x,o.nest.ty+0.5-p.y)<p.hero.range);
-      if(t)c.aim=Math.atan2(t.nest.ty+0.5-p.y,t.nest.tx+0.5-p.x);else if(mx||my)c.aim=Math.atan2(my,mx);}}
-  c.fire=(input.mouse.down&&input.mode==='mouse')||T.fire;
+  else if(stickAim())c.aim=A.ang;// the right thumb aims (and SKILL/ULT follow it for a moment after release)
+  else{const t=autoTarget(g,p);if(t)c.aim=Math.atan2(t.y-p.y,t.x-p.x);else if(mx||my)c.aim=Math.atan2(my,mx);}
+  c.fire=(input.mouse.down&&input.mode==='mouse')||T.fire||(A.active&&A.fire);
   if(input.skill){c.skill=true;input.skill=false;}
   if(input.ult){c.ult=true;input.ult=false;}
   if(input.med){c.med=true;input.med=false;}
@@ -2462,9 +2529,10 @@ window.addEventListener('keydown',e=>{
   if(view.mode==='spectate'&&!card){if(e.code==='Tab')nextFollow();if(e.code==='KeyF')toggleSpeed();}
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
-window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;input.mouse.down=false;});
-cv.addEventListener('mousemove',e=>{input.mouse.x=e.clientX;input.mouse.y=e.clientY;if(input.mode!=='mouse'&&!input.touch.active)setInputMode('mouse');});
-cv.addEventListener('mousedown',e=>{if(e.button===0)input.mouse.down=true;if(e.button===2)input.skill=true;});
+window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;input.mouse.down=false;releaseTouch();});
+const fromTouch=e=>(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)||performance.now()-input.lastTouch<1000;// compatibility mouse events after a tap
+cv.addEventListener('mousemove',e=>{if(fromTouch(e))return;input.mouse.x=e.clientX;input.mouse.y=e.clientY;if(input.mode!=='mouse'&&!input.touch.active&&!input.aim.active)setInputMode('mouse');});
+cv.addEventListener('mousedown',e=>{if(fromTouch(e))return;if(e.button===0)input.mouse.down=true;if(e.button===2)input.skill=true;});
 window.addEventListener('mouseup',e=>{if(e.button===0)input.mouse.down=false;});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 $('abSkill').addEventListener('click',()=>{input.skill=true;});
@@ -2472,25 +2540,64 @@ $('abUlt').addEventListener('click',()=>{input.ult=true;});
 $('abMed').addEventListener('click',()=>{input.med=true;});
 $('abNest').addEventListener('pointerdown',()=>{input.touch.nest=true;});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('abNest').addEventListener(ev,()=>{input.touch.nest=false;}));
-function setInputMode(m){input.mode=m;document.body.classList.toggle('touchmode',m==='touch');$('touch').hidden=!(m==='touch'&&view.mode==='playing');}
+const CTL_TOUCH='Left thumb moves · right thumb drags to aim and fire · tap <b>FIRE</b> to auto-aim · <b>SKILL</b> and <b>ULT</b> go where you aim · <b>MED</b> heals · hold <b>NEST</b> to move your nest';
+let ctlKeys=null;
+function setInputMode(m){input.mode=m;document.body.classList.toggle('touchmode',m==='touch');$('touch').hidden=!(m==='touch'&&view.mode==='playing');
+  const el=$('ctlText');if(ctlKeys===null)ctlKeys=el.innerHTML;el.innerHTML=m==='touch'?CTL_TOUCH:ctlKeys;if(m!=='touch')clearSticks();}
+/* ---- twin-stick touch: the left half moves, the right half aims and fires (a stick spawns under each thumb, tracked by pointerId) ---- */
+function aimBlocked(x,y){// the aim stick never starts on the action buttons, the emote button, the pause/settings cluster or the minimap
+  for(const el of [document.querySelector('#touch .tbtns'),$('tbEmote'),$('hBtns'),$('mini'),$('emoWheel')]){if(!el||el.hidden||el.closest('[hidden]'))continue;
+    const r=el.getBoundingClientRect();if(r.width&&x>=r.left-10&&x<=r.right+10&&y>=r.top-10&&y<=r.bottom+10)return true;}
+  return false;}
+function showStick(id,knob,x,y){const j=$(id);j.hidden=false;j.style.left=x+'px';j.style.top=y+'px';$(knob).style.transform='';j.classList.remove('pop','on');void j.offsetWidth;j.classList.add('pop');}
+function hintSeen(bit){input.used|=bit;if(input.used===3)$('touchHint').hidden=true;}
+function endMove(){const T=input.touch;T.active=false;T.id=null;T.jx=0;T.jy=0;$('joy').hidden=true;}
+function endAim(keep){const A=input.aim;A.active=false;A.id=null;A.fire=false;A.dx=A.dy=0;A.hold=keep&&A.on?performance.now()+AIM_HOLD:0;if(!keep)A.on=false;
+  const j=$('aimJoy');j.hidden=true;j.classList.remove('on');}
+function clearSticks(){endMove();endAim(false);}
+function releaseTouch(){clearSticks();const T=input.touch;T.fire=T.nest=false;document.querySelectorAll('.tb.act').forEach(b=>b.classList.remove('act'));}// touchcancel, blur, backgrounding: nothing stays held
+for(const ev of ['pointerdown','pointerup'])window.addEventListener(ev,e=>{if(e.pointerType==='touch')input.lastTouch=performance.now();},true);
 cv.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch')return;
   if(input.mode!=='touch')setInputMode('touch');
-  if(view.mode!=='playing')return;
-  const T=input.touch;
-  if(e.clientX<window.innerWidth*0.55&&!T.active){T.active=true;T.id=e.pointerId;T.bx=e.clientX;T.by=e.clientY;T.jx=0;T.jy=0;
-    const j=$('joy');j.hidden=false;j.style.left=T.bx+'px';j.style.top=T.by+'px';$('joyK').style.transform='';$('touchHint').hidden=true;}
+  if(view.mode!=='playing'||view.paused)return;
+  e.preventDefault();// no compatibility mouse events: they would flip the game back to mouse aiming
+  const T=input.touch,A=input.aim,x=e.clientX,y=e.clientY;
+  if(x<window.innerWidth*0.5){if(T.active)return;T.active=true;T.id=e.pointerId;T.bx=x;T.by=y;T.jx=0;T.jy=0;showStick('joy','joyK',x,y);hintSeen(1);}
+  else{if(A.active||aimBlocked(x,y))return;Object.assign(A,{active:true,id:e.pointerId,bx:x,by:y,dx:0,dy:0,on:false,fire:false,hold:0});
+    const g=view.g,me=g&&g.humanId>=0?g.players[g.humanId]:null;if(me)$('aimJoy').style.setProperty('--tc',me.color);showStick('aimJoy','aimK',x,y);hintSeen(2);}
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}
 });
-cv.addEventListener('pointermove',e=>{const T=input.touch;if(!T.active||e.pointerId!==T.id)return;
-  let dx=e.clientX-T.bx,dy=e.clientY-T.by;const d=Math.hypot(dx,dy),m=48;if(d>m){dx*=m/d;dy*=m/d;}
-  T.jx=dx/m;T.jy=dy/m;if(Math.hypot(T.jx,T.jy)<0.15){T.jx=0;T.jy=0;}
-  $('joyK').style.transform=`translate(${dx}px,${dy}px)`;});
-const endTouch=e=>{const T=input.touch;if(T.active&&e.pointerId===T.id){T.active=false;T.jx=0;T.jy=0;$('joy').hidden=true;}};
-cv.addEventListener('pointerup',endTouch);cv.addEventListener('pointercancel',endTouch);
+window.addEventListener('pointermove',e=>{if(e.pointerType!=='touch')return;const T=input.touch,A=input.aim;
+  if(T.active&&e.pointerId===T.id){
+    let dx=e.clientX-T.bx,dy=e.clientY-T.by;const d=Math.hypot(dx,dy),m=48;if(d>m){dx*=m/d;dy*=m/d;}
+    T.jx=dx/m;T.jy=dy/m;if(Math.hypot(T.jx,T.jy)<0.15){T.jx=0;T.jy=0;}
+    $('joyK').style.transform=`translate(${dx}px,${dy}px)`;}
+  else if(A.active&&e.pointerId===A.id){
+    let dx=e.clientX-A.bx,dy=e.clientY-A.by;const d=Math.hypot(dx,dy);if(d>AIM_R){dx*=AIM_R/d;dy*=AIM_R/d;}
+    A.dx=dx;A.dy=dy;if(d>AIM_DEAD){A.ang=Math.atan2(dy,dx);A.on=true;A.fire=true;}else A.fire=false;
+    $('aimK').style.transform=`translate(${dx}px,${dy}px)`;$('aimJoy').classList.toggle('on',A.fire);}
+},{passive:true});
+const endTouch=e=>{const T=input.touch,A=input.aim;if(T.active&&e.pointerId===T.id)endMove();if(A.active&&e.pointerId===A.id)endAim(e.type==='pointerup');};
+window.addEventListener('pointerup',endTouch);window.addEventListener('pointercancel',endTouch);
+document.addEventListener('touchcancel',releaseTouch,{passive:true});
+document.addEventListener('touchend',e=>{if(e.touches&&!e.touches.length){if(input.touch.active)endMove();if(input.aim.active)endAim(true);}},{passive:true});// every finger is up: no stick can still be held
+$('touch').addEventListener('contextmenu',e=>e.preventDefault());
+/* ---- iOS zoom guards: pinch and double-tap never zoom the game; a page that did get zoomed (focus zoom, rotation) snaps back to 1 ---- */
+for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});// two fingers: pinch, never zoom
+const VP=document.querySelector('meta[name="viewport"]'),VPC=VP?VP.getAttribute('content'):'';let vpAlt=false,vpAt=0;
+function unzoom(force){const vv=window.visualViewport;if(!VP||!(force||(vv&&vv.scale>1.01)))return false;const now=performance.now();if(now-vpAt<250)return false;vpAt=now;
+  vpAlt=!vpAlt;VP.setAttribute('content',VPC+(vpAlt?',minimum-scale=1':''));return true;}// a changed viewport meta makes iOS re-apply scale 1
+window.addEventListener('orientationchange',()=>{unzoom(true);setTimeout(()=>unzoom(),400);});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>unzoom());
+document.addEventListener('focusout',e=>{if(e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))setTimeout(()=>unzoom(),60);});
+window.addEventListener('pageshow',()=>unzoom());
 function holdBtn(id,on,off){const el=$(id);
   el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('act');on();try{el.setPointerCapture(e.pointerId);}catch(_){}});
   const up=()=>{el.classList.remove('act');if(off)off();};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
-holdBtn('tbFire',()=>{input.touch.fire=true;},()=>{input.touch.fire=false;});
+holdBtn('tbFire',()=>{input.touch.fire=true;input.aim.hold=0;},()=>{input.touch.fire=false;});// FIRE auto-aims, even right after the aim stick
 holdBtn('tbSkill',()=>{input.skill=true;});
 holdBtn('tbUlt',()=>{input.ult=true;});
 holdBtn('tbMed',()=>{input.med=true;});
@@ -2763,9 +2870,12 @@ function buildHeroPick(){
     const n=document.createElement('span');n.className='hn';n.textContent=H.name;
     const r=document.createElement('span');r.className='hr';r.textContent=`${SPECIES[k]} · ${H.role}`;
     const d=document.createElement('span');d.className='hd';d.textContent=(H.tagline?H.tagline+' ':'')+`${H.skill} ${H.skillTxt}. ${H.ult} ${H.ultTxt}.`;
-    b.append(n,r,d);b.addEventListener('click',()=>{heroChoice=k;view.porSel={k,t:performance.now()/1000};chirp(k);try{localStorage.setItem('skyclutch.hero',k);}catch(e){}box.querySelectorAll('.hero').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+    b.append(n,r,d);b.addEventListener('click',()=>{heroChoice=k;view.porSel={k,t:performance.now()/1000};chirp(k);try{localStorage.setItem('skyclutch.hero',k);}catch(e){}box.querySelectorAll('.hero').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));heroSelText();});
     box.appendChild(b);}
+  heroSelText();
 }
+function heroSelText(){const H=HEROES[heroChoice];if(!H)return;// phones show the powers for the chosen bird only, under the compact cards
+  $('heroSel').innerHTML='';const b=document.createElement('b');b.textContent=H.name;$('heroSel').append(b,` · ${H.skill}: ${H.skillTxt}. ${H.ult}: ${H.ultTxt}.`);}
 function startGame(mode,teams,seed,daily,room){
   if(!room&&MP.session)MP.stop();
   const human=mode==='playing';if(story.open&&mode!=='attract')closeStory(true);
@@ -2786,7 +2896,7 @@ function startGame(mode,teams,seed,daily,room){
   $('menu').hidden=mode!=='attract'||story.open;$('results').hidden=true;view.hatch=null;$('rHatch').hidden=true;
   $('hud').hidden=mode==='attract';$('spec').hidden=mode!=='spectate';
   $('abar').style.visibility=human?'visible':'hidden';
-  $('touch').hidden=!(human&&input.mode==='touch');$('touchHint').hidden=false;
+  $('touch').hidden=!(human&&input.mode==='touch');$('touchHint').hidden=false;input.used=0;releaseTouch();input.aim.hold=0;
   return g;
 }
 function nextFollow(){const g=view.g;if(!g)return;for(let k=1;k<=g.N;k++){const q=g.players[(view.followId+k)%g.N];if(q.st!==2){view.followId=q.id;break;}}}
@@ -3048,7 +3158,9 @@ function openStory(){if(story.open)return;Object.assign(story,{open:true,page:0,
   $('storyHint').innerHTML=input.mode==='touch'?'Tap the picture to turn the page':'Click the picture or press <kbd>Enter</kbd> to turn the page';
   setTimeout(()=>{try{$('storyNext').focus({preventScroll:true});}catch(e){}},0);}
 function closeStory(quiet){if(!story.open)return;story.open=false;story.snap=null;$('story').hidden=true;ls.set(STORY_KEY,1);
-  if(quiet)return;$('menu').hidden=view.mode!=='attract';uiSfx('close');setTimeout(()=>{try{$('btnPlay').focus({preventScroll:true});}catch(e){}},0);}
+  if(quiet)return;$('menu').hidden=view.mode!=='attract';$('menu').scrollTop=0;uiSfx('close');
+  setTimeout(()=>{try{$('menu').scrollTop=0;const phone=window.matchMedia&&window.matchMedia('(max-width:560px)').matches,h=$('hero-'+heroChoice);
+    (phone&&h?h:$('btnPlay')).focus({preventScroll:true});}catch(e){}},0);}
 function turnPage(d){const n=story.page+d;if(n<0||!story.open)return;if(n>=STORY.length){closeStory();return;}
   const c=$('storyCv');if(c.width>2)story.snap=mkCanvas(c.width,c.height,x=>x.drawImage(c,0,0));
   story.turn=story.t0=performance.now()/1000;story.dir=d;story.page=n;story.chunks=[];story.parts=[];story.land=[];storyText();uiSfx('page');}
@@ -3067,7 +3179,7 @@ function drawPortraits(now){if(now-(view.porT||0)<33)return;view.porT=now;const 
 /* ---- first-match coach: one hint per situation, the first time it comes up, worded for keys or touch ---- */
 const COACH_KEY='skyclutch.coach';
 const COACH={move:['Move with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys','Drag anywhere on the left side of the screen to move'],
-  aim:['Aim with the mouse and <b>click</b> to fire','Hold <b>FIRE</b>. It aims at the nearest rival for you'],
+  aim:['Aim with the mouse and <b>click</b> to fire','Drag on the right side to aim and fire, or tap <b>FIRE</b> to auto-aim at the ringed rival'],
   egg:['A stray egg! Walk over it to pick it up'],
   bank:['Carry it home: step into your nest to bank a team life'],
   roost:['Your <b>Beacon Roost</b> guards the nest and pelts raiders with pebbles. Fight near it'],
@@ -3189,8 +3301,7 @@ function setPaused(on,quiet){
   if(on===!!view.paused)return;if(on&&!canPause())return;
   if(on&&!quiet)pauseFrom=document.activeElement;
   const shown=!$('pause').hidden;view.paused=on;view.pauseDraw=true;$('pause').hidden=!on||!!quiet;if(on)emoClose();
-  if(on){for(const k in keys)keys[k]=false;input.mouse.down=false;input.skill=input.ult=input.med=false;const T=input.touch;T.fire=T.nest=T.active=false;T.jx=T.jy=0;$('joy').hidden=true;
-    document.querySelectorAll('.tb.act').forEach(b=>b.classList.remove('act'));if(!quiet){pauseInfo();armLeave(false);setTimeout(()=>{try{$('pResume').focus({preventScroll:true});}catch(e){}},0);}}
+  if(on){for(const k in keys)keys[k]=false;input.mouse.down=false;input.skill=input.ult=input.med=false;releaseTouch();if(!quiet){pauseInfo();armLeave(false);setTimeout(()=>{try{$('pResume').focus({preventScroll:true});}catch(e){}},0);}}
   else{acc=0;last=performance.now();if(shown){const f=pauseFrom;pauseFrom=null;focusBack(f);}}
   if(view.g?.online)MP.away(on);musicDuck(on);if(!quiet)uiSfx(on?'pause':'resume');}
 let setFrom=null;
@@ -3205,6 +3316,7 @@ flip('music','sMusic');flip('sfx','sSfx');flip('calm','sCalm');flip('vibe','sVib
 for(const [id,k,on] of [['vMusic','musicVol','music'],['vSfx','sfxVol','sfx']]){const el=$(id);
   el.addEventListener('input',()=>{settings[k]=Math.max(0,Math.min(1,el.value/100));settings[on]=settings[k]>0;applySettings();});
   el.addEventListener('change',()=>{saveSettings();if(on==='sfx')uiSfx('preview');});}
+$('btnAbout').addEventListener('click',()=>{const c=$('menu').querySelector('.card'),on=!c.classList.contains('about-open');c.classList.toggle('about-open',on);$('btnAbout').setAttribute('aria-expanded',String(on));});
 $('btnSet').addEventListener('click',()=>openSettings('hud'));$('btnMenuSet').addEventListener('click',()=>openSettings('menu'));$('pSet').addEventListener('click',()=>openSettings('pause'));
 $('setClose').addEventListener('click',closeSettings);$('setDone').addEventListener('click',closeSettings);
 $('settings').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSettings();});
@@ -3212,7 +3324,8 @@ $('btnPause').addEventListener('click',()=>setPaused(true));$('pResume').addEven
 $('pLeave').addEventListener('click',()=>{if($('pLeave').classList.contains('armed')){armLeave(false);leaveMatch();}else armLeave(true);});
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('button,a.lnk'):null;if(b&&!b.dataset.q&&!b.closest('.tbtns,.abar'))uiSfx('click');},true);// soft UI click
 for(const ev of ['pointerdown','keydown'])window.addEventListener(ev,()=>initAudio(),true);// audio starts on the first tap or key (browser autoplay rules)
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(canPause())setPaused(true);musStop();if(actx&&actx.state==='running')actx.suspend();}
+window.addEventListener('pagehide',()=>releaseTouch());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){releaseTouch();if(canPause())setPaused(true);musStop();if(actx&&actx.state==='running')actx.suspend();}
   else{if(actx&&actx.state==='suspended')actx.resume();musStart();}});
 
 /* ================= loop ================= */
@@ -3297,6 +3410,10 @@ window.SKY={
   hats(){return{ids:HAT_IDS.slice(),worn:(view.hats||[]).slice(),portrait:view.porHat||null};},
   share(){return view.share||'';},
   room(){return MP.inspect();},
+  aim(){const g=view.g,p=g&&g.humanId>=0?g.players[g.humanId]:null,A=input.aim,T=input.touch;// touch controls and the aim indicator, for tests
+    return{mode:input.mode,stick:{active:A.active,on:A.on,fire:A.fire,ang:A.ang,dx:A.dx,dy:A.dy,held:stickAim()},move:{active:T.active,jx:T.jx,jy:T.jy},fireBtn:!!T.fire,
+      ctl:p?{aim:p.ctl.aim,fire:!!p.ctl.fire,mx:p.ctl.mx,my:p.ctl.my}:null,me:p?{x:p.x,y:p.y,aim:p.aim,st:p.st,range:p.hero.range}:null,
+      drawn:view.aimDraw?Object.assign({},view.aimDraw):null,frames:view.aimN|0,sticks:{move:!$('joy').hidden,aim:!$('aimJoy').hidden}};},
   nextUnlock(s){return nextUnlock(s||statsNow());},
   confetti(){return conf.p.length;},
   drawBird(c,o){drawBird(c.getContext('2d'),o);return true;},
@@ -3312,7 +3429,7 @@ function boot(data){
   $('mVer').textContent='v'+SS.VERSION;
   if(window.matchMedia&&window.matchMedia('(max-width:560px)').matches){$('today').classList.add('shut');$('qToggle').setAttribute('aria-expanded','false');}
   resize();initClouds();showRecord();buildHeroPick();buildCallSelects();renderProfile();applySettings();
-  if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches){setInputMode('touch');$('ctlText').innerHTML='Left thumb moves · <b>FIRE</b> auto-aims · <b>SKILL</b> and <b>ULT</b> use your hero powers · <b>MED</b> heals · hold <b>NEST</b> to move your nest';}
+  if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)setInputMode('touch');
   drawGull($('narrGull'));startGame('attract',4);if(!ls.get(STORY_KEY,0))openStory();netBoot();MP.boot();
   requestAnimationFrame(t=>{last=t;frame(t);});
 }
