@@ -521,7 +521,7 @@ const GUN=[{name:'Blaster',mult:1,cd:1},{name:'Rare blaster',mult:1.2,cd:1},{nam
 const VEST=[1,0.85,0.72];
 const HEROES={
   guardian:{key:'guardian',name:'Guardian',role:'Tank',hp:170,speed:4.3,dmg:15,range:7.5,cd:0.38,skill:'Bulwark',skillTxt:'raises a 3-block wall',ult:'Quake',ultTxt:'stuns enemies close by'},
-  ranger:{key:'ranger',name:'Ranger',role:'Marksman',hp:95,speed:4.7,dmg:20,range:10.5,cd:0.42,skill:'Piercer',skillTxt:'a bolt that passes through targets',ult:'Volley',ultTxt:'fires a fan of 7 shots'},
+  ranger:{key:'ranger',name:'EM',role:'Marksman',hp:95,speed:4.7,dmg:20,range:10.5,cd:0.42,skill:'Piercer',skillTxt:'a bolt that passes through targets',ult:'Volley',ultTxt:'fires a fan of 7 shots'},
   striker:{key:'striker',name:'Striker',role:'Assassin',hp:122,speed:5.3,dmg:18,range:7,cd:0.27,skill:'Dash',skillTxt:'darts forward 3.5 tiles',ult:'Shadowstep',ultTxt:'blinks to the nearest enemy and strikes'},
   mender:{key:'mender',name:'Mender',role:'Support',hp:115,speed:4.7,dmg:14,range:8,cd:0.32,skill:'Mend',skillTxt:'heals you and nearby allies',ult:'Sanctuary',ultTxt:'a zone that halves damage to allies'}
 };
@@ -1922,11 +1922,11 @@ function drawCrate(g,c,cx,cy,U,time){
   else shadowAt(cx-s.width*0.55+U*0.06,cy-U*0.04,s.width*1.2,U*0.26);
   ctx.drawImage(s,Math.round(cx-s.width/2),Math.round(cy-s.height*0.8-lift));
 }
-/* ---- heroes: chibi birds in team plumage: Guardian puffin, Ranger owl, Striker swift, Mender dove; a hat and a held item help too ---- */
+/* ---- heroes: chibi birds in team plumage: Guardian puffin, EM owl, Striker swift, Mender dove; a hat and a held item help too ---- */
 const GEAR_TIER=['#d9e0ea','#5aa0ff','#d38bff'];
 function bodyPath(c,k,r){c.beginPath();if(k==='striker')c.ellipse(0,0,r*1.08,r*0.9,0,0,TAU);else c.ellipse(0,0,r*1.03,r*0.98,0,0,TAU);}
 function heroBody(k,color,vest,fx,S,bare){// cached per hero/colour/vest/facing; the face, wings in flight and held items are drawn live (S: another sprite set, e.g. hi-res)
-  // bare: a hat replaces the head piece (helmet, leaf hood, flower); the swift keeps its bandana under the hat
+  // bare: a hat replaces the head piece (helmet, bow, flower); the swift keeps its bandana under the hat
   const sp=S||view.sp,key=k+color+vest+fx+(bare?'b':'');if(sp.heroes[key])return sp.heroes[key];
   const U=sp.U,r=U*0.36*(k==='guardian'?1.1:1),w=Math.ceil(r*3.0)+4,h=Math.ceil(r*2.9)+4,ox=w/2,oy=Math.ceil(r*1.75)+2;
   const c=mkCanvas(w,h,(x)=>{x.translate(ox,oy);
@@ -1939,7 +1939,7 @@ function heroBody(k,color,vest,fx,S,bare){// cached per hero/colour/vest/facing;
     x.save();x.clip();
     x.fillStyle='rgba(30,16,50,.16)';fEll(x,r*0.35,r*0.62,r*1.0,r*0.7);// soft underside shade
     if(k==='mender'){x.fillStyle='rgba(255,252,246,.74)';fEll(x,fx*r*0.06,r*0.4,r*0.74,r*0.58);}// dove: soft pale breast
-    else{x.fillStyle='rgba(255,252,240,.62)';fEll(x,fx*r*0.08,r*0.46,r*0.62,r*0.5);}// lighter belly
+    else{x.fillStyle=k==='ranger'?'rgba(255,235,245,.82)':'rgba(255,252,240,.62)';fEll(x,fx*r*0.08,r*0.46,r*0.62,r*0.5);}// EM's rose-cream breast; lighter belly
     if(k==='ranger'){x.strokeStyle='rgba(60,30,20,.25)';x.lineWidth=Math.max(1,r*0.05);x.beginPath();for(let j=0;j<3;j++){const X=fx*r*0.08+(j-1)*r*0.22;x.moveTo(X-r*0.07,r*(0.38+j%2*0.14));x.lineTo(X,r*(0.45+j%2*0.14));x.lineTo(X+r*0.07,r*(0.38+j%2*0.14));}x.stroke();}// owl breast flecks
     x.fillStyle='rgba(255,255,255,.38)';fEll(x,-r*0.42,-r*0.52,r*0.26,r*0.15);// top-left gloss
     if(k==='striker'){x.fillStyle='#2b2840';x.fillRect(-r*1.1,-r*0.56,r*2.2,r*0.2);x.fillStyle='rgba(255,255,255,.25)';for(let j=-2;j<=2;j++)fArc(x,j*r*0.36,-r*0.46,r*0.04);}// bandana
@@ -1950,11 +1950,13 @@ function heroBody(k,color,vest,fx,S,bare){// cached per hero/colour/vest/facing;
       x.fillStyle='#b9c3d0';x.beginPath();x.arc(0,-r*0.62,r*0.5,Math.PI,0);x.closePath();x.fill();
       x.fillStyle='#7d8796';x.fillRect(-r*0.58,-r*0.66,r*1.16,r*0.12);x.fillStyle='rgba(255,255,255,.5)';fEll(x,-r*0.2,-r*0.92,r*0.14,r*0.07);
       x.fillStyle='#d9e0ea';fArc(x,0,-r*1.16,r*0.09);}
-    else if(k==='ranger'){// leaf hood
-      x.beginPath();x.moveTo(fx*r*0.72,-r*0.5);x.quadraticCurveTo(fx*r*0.35,-r*1.32,-fx*r*1.12,-r*1.02);x.quadraticCurveTo(-fx*r*0.55,-r*0.36,fx*r*0.72,-r*0.5);x.closePath();
-      x.fillStyle='#5cb85c';x.fill();x.strokeStyle='#2e7d32';x.lineWidth=Math.max(1,r*0.07);x.stroke();
-      x.beginPath();x.moveTo(fx*r*0.55,-r*0.58);x.quadraticCurveTo(-fx*r*0.1,-r*0.9,-fx*r*1.0,-r*0.98);x.stroke();
-      x.fillStyle='rgba(255,255,255,.3)';fEll(x,fx*r*0.15,-r*0.92,r*0.22,r*0.07);}
+    else if(k==='ranger'){// EM's lavender-and-rose ribbon; earned hats still replace it
+      x.save();x.translate(-fx*r*0.49,-r*0.87);x.rotate(-fx*0.2);
+      x.fillStyle='#d7b4f4';x.strokeStyle='#81508d';x.lineWidth=Math.max(1,r*0.045);
+      for(const s of [-1,1]){x.beginPath();x.moveTo(0,0);x.bezierCurveTo(s*r*0.5,-r*0.47,s*r*0.58,r*0.26,0,r*0.1);x.closePath();x.fill();x.stroke();}
+      x.fillStyle='#ee9fbd';for(const s of [-1,1]){x.beginPath();x.moveTo(s*r*0.06,0);x.lineTo(s*r*0.31,r*0.37);x.lineTo(s*r*0.12,r*0.31);x.lineTo(0,r*0.1);x.closePath();x.fill();}
+      x.fillStyle='#f9c4d9';fEll(x,0,r*0.035,r*0.13,r*0.14);x.stroke();
+      x.fillStyle='rgba(255,255,255,.65)';fEll(x,-r*0.045,-r*0.02,r*0.04,r*0.055);x.restore();}
     else if(k==='striker'){x.fillStyle='#2b2840';fArc(x,-fx*r*0.98,-r*0.44,r*0.12);}// bandana knot
     else{// flower
       const X=fx*r*0.38,Y=-r*0.86;x.fillStyle='#ff9ec7';for(let j=0;j<5;j++){const a=j*TAU/5;fArc(x,X+Math.cos(a)*r*0.13,Y+Math.sin(a)*r*0.13,r*0.1);}x.fillStyle='#ffe27a';fArc(x,X,Y,r*0.08);}});
@@ -2070,10 +2072,13 @@ function drawGear(p,k,sx,by,r,ca,sa,time,S){
 function heroFace(p,k,r,ca,sa,time,mood){// big glossy eyes that follow the aim, blush, a little beak; mood: 0 normal, 1 happy, 2 wince, 3 dizzy
   const owl=k==='ranger',ex=ca*r*0.28,ey=-r*0.08+sa*r*0.1,spr=r*((owl?0.31:0.27)+0.07*Math.max(0,sa)),er=r*(owl?0.27:k==='mender'?0.225:0.245),ink='#1e1a2e';
   if(k==='guardian'){ctx.fillStyle='rgba(255,255,255,.95)';fEll(ctx,ex,ey+er*0.35,spr+er*1.35,er*1.75);}// puffin's white face
-  else if(owl){ctx.fillStyle='rgba(255,246,226,.92)';for(const s of [-1,1])fArc(ctx,ex+s*spr,ey,er*1.42);}// owl facial discs
-  ctx.fillStyle=k==='mender'?'rgba(255,130,160,.6)':'rgba(255,118,150,.5)';for(const s of [-1,1])fEll(ctx,ex+s*(spr+er*0.55),ey+er*1.05,er*0.5,er*0.28);
+  else if(owl){ctx.fillStyle='rgba(255,239,244,.96)';for(const s of [-1,1])fArc(ctx,ex+s*spr,ey,er*1.42);}// EM's soft rose-cream facial discs
+  ctx.fillStyle=owl?'rgba(230,117,157,.65)':k==='mender'?'rgba(255,130,160,.6)':'rgba(255,118,150,.5)';for(const s of [-1,1])fEll(ctx,ex+s*(spr+er*0.55),ey+er*1.05,er*(owl?0.58:0.5),er*0.28);
   if(mood===0){for(const s of [-1,1]){const X=ex+s*spr;
-    if(owl){ctx.fillStyle='#f4b400';fArc(ctx,X,ey,er);ctx.fillStyle=ink;fArc(ctx,X+ca*er*0.1,ey,er*0.62);}else{ctx.fillStyle=ink;fArc(ctx,X,ey,er);}
+    if(owl){ctx.fillStyle='#f4b400';fArc(ctx,X,ey,er);ctx.fillStyle=ink;fArc(ctx,X+ca*er*0.1,ey,er*0.62);
+      ctx.strokeStyle='#65415f';ctx.lineWidth=Math.max(1,er*0.14);ctx.lineCap='round';ctx.beginPath();ctx.arc(X,ey,er,Math.PI*1.08,Math.PI*1.92);
+      for(const a of [s<0?3.75:5.67,s<0?4.05:5.37]){ctx.moveTo(X+Math.cos(a)*er*0.94,ey+Math.sin(a)*er*0.94);ctx.lineTo(X+Math.cos(a)*er*1.35,ey+Math.sin(a)*er*1.35);}ctx.stroke();ctx.lineCap='butt';
+    }else{ctx.fillStyle=ink;fArc(ctx,X,ey,er);}
     ctx.fillStyle='#fff';fArc(ctx,X-er*0.32+ca*er*0.12,ey-er*0.34,er*0.36);fArc(ctx,X+er*0.34,ey+er*0.32,er*0.13);
     if(k==='guardian'){ctx.fillStyle=ink;ctx.beginPath();ctx.moveTo(X+er*0.6,ey+er*0.2);ctx.lineTo(X+er*1.05,ey+er*0.55);ctx.lineTo(X+er*0.4,ey+er*0.6);ctx.closePath();ctx.fill();}}}// puffin eye streak
   else{ctx.strokeStyle=ink;ctx.lineWidth=Math.max(1.5,er*0.42);ctx.lineCap='round';ctx.beginPath();
