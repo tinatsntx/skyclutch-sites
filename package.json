@@ -5,6 +5,13 @@
     "build": "node scripts/build-sites.mjs",
     "dev": "node server/dev.mjs",
     "test:api": "node --test tests/api_test.mjs",
-    "test:worker": "node --test tests/worker_test.mjs"
+    "test:worker": "node --test tests/worker_test.mjs",
+    "build:rooms": "node scripts/build-multiplayer.mjs",
+    "dev:rooms": "node scripts/build-multiplayer.mjs && wrangler dev --config multiplayer/wrangler.jsonc",
+    "test:rooms": "node scripts/build-multiplayer.mjs && node scripts/test-rooms.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.151.3",
+    "ws": "8.22.0"
   }
 }

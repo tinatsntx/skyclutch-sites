@@ -311,6 +311,17 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
 #menu .card>.btns .btn{width:100%;min-width:0}#menu .card>.btns #btnWatch,#menu .card>.btns #btnStory{min-height:0;padding:7px 10px;font-size:14px}}
 @media (max-width:350px){.qdots{display:none}}
 </style>
+<style>
+#btnFriends{border-color:#55cbbd;color:#c9fff4}
+.room-card{max-width:520px;display:grid;gap:14px}.room-card h2{margin:0}.room-card p{margin:0}
+.room-code{font-family:var(--f-display);font-size:28px;letter-spacing:.12em;color:var(--egg);user-select:text}
+.room-join{display:flex;gap:8px;flex-wrap:wrap}.room-join input{width:155px;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--panel-line);background:#111d30;color:var(--ink);font:700 18px var(--f-body);text-transform:uppercase}
+.room-card select{min-height:44px;max-width:100%;padding:8px;border-radius:8px;background:#111d30;color:var(--ink);border:1px solid var(--panel-line);font:inherit}
+.room-seats{padding:0;list-style:none;display:grid;gap:8px}.room-seats li{padding:10px;border:1px solid var(--panel-line);border-radius:10px}
+.room-note{font-size:13px;color:var(--ink-dim)}.room-status{min-height:22px;color:#bff1df}
+#roomBanner{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:90vw;padding:7px 12px;border-radius:12px;background:rgba(13,22,40,.9);border:1px solid #55cbbd;color:var(--ink);font:700 12px var(--f-body);z-index:8;pointer-events:none}
+@media(max-width:560px){#menu .card>.btns #btnFriends{grid-column:1/-1;min-height:40px;padding:7px 10px;font-size:14px}#roomBanner{bottom:auto;top:43%;font-size:11px}}
+</style>
 
 <canvas id="cv" aria-label="Skyclutch game world"></canvas>
 <div class="vig"></div>
@@ -393,6 +404,7 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
     <div class="btns">
       <button class="btn primary" id="btnPlay">Play</button>
       <button class="btn" id="btnDaily">Daily challenge<small id="dDate"></small></button>
+      <button class="btn friend" id="btnFriends" type="button">Play with a friend</button>
       <button class="btn" id="btnWatch">Watch bots</button>
       <button class="btn ghost" id="btnStory" type="button">Story</button>
     </div>
@@ -453,7 +465,7 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
   <div class="card pcard">
     <span class="pglyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5v13M15 5.5v13"/></svg></span>
     <h2 class="ptitle" id="pTitle">Paused</h2>
-    <p class="tag">The wind holds its breath. Nothing moves until you're back.</p>
+    <p class="tag" id="pText">The wind holds its breath. Nothing moves until you're back.</p>
     <ul class="pinfo" id="pInfo"></ul>
     <div class="pbtns">
       <button class="btn primary" id="pResume" type="button" data-q="1">Resume</button>
@@ -495,10 +507,34 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
   </div>
 </section>
 
+<section id="rooms" class="overlay modal" hidden role="dialog" aria-modal="true" aria-labelledby="roomTitle">
+  <div class="card room-card">
+    <div class="shead"><h2 id="roomTitle">Fly together</h2><button class="ib" id="roomClose" type="button" aria-label="Close friend rooms">×</button></div>
+    <p>Two friends share a flock against six bots.</p>
+    <label for="roomHero">Your hero</label><select id="roomHero"></select>
+    <div id="roomActions">
+      <button class="btn primary" id="roomCreate" type="button">Create a room</button>
+      <p class="room-note">Have a code? Join your friend:</p>
+      <div class="room-join"><input id="roomInput" aria-label="Room code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code"><button class="btn" id="roomJoin" type="button">Join room</button></div>
+    </div>
+    <div id="roomWaiting" hidden>
+      <p class="room-note">Your room code</p><div class="room-code" id="roomCode"></div>
+      <button class="btn ghost" id="roomCopy" type="button">Copy code</button>
+      <ul class="room-seats" id="roomSeats"></ul>
+      <button class="btn primary" id="roomStart" type="button" disabled>Start together</button>
+      <button class="btn ghost" id="roomLeave" type="button">Leave room</button>
+    </div>
+    <p id="roomStatus" class="room-status" role="status" aria-live="polite"></p>
+    <p class="room-note">Friend rooms are unranked: no XP, quests, or daily scores. A bot covers you if you disconnect or open a menu. Rooms expire after ten minutes of waiting.</p>
+  </div>
+</section>
+<div id="roomBanner" role="status" hidden></div>
 <div id="toast" class="toast" hidden></div>
 <canvas id="confetti" class="confetti" aria-hidden="true" hidden></canvas>
 
 <script src="shared.js"></script>
+<script src="room-wire.js"></script>
+<script src="rooms-client.js"></script>
 <script>
 (function(){
 'use strict';
@@ -2393,12 +2429,12 @@ function humanCtl(g){
 }
 /* ---- dialogs (settings, storybook, pause) come before gameplay keys: Tab stays inside, Enter and Space press the focused button, Esc closes ---- */
 function topDialog(){// settings can sit above the pause card, so it is checked first
-  if(!$('settings').hidden)return $('settings');if(story.open)return $('story');if(!$('pause').hidden)return $('pause');return null;}
+  if(!$('settings').hidden)return $('settings');if(!$('rooms').hidden)return $('rooms');if(story.open)return $('story');if(!$('pause').hidden)return $('pause');return null;}
 function focusables(root){return [...root.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')]
   .filter(el=>!el.disabled&&!el.hidden&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');}
 function trapTab(e,dlg){e.preventDefault();const f=focusables(dlg);if(!f.length)return;
   const i=f.indexOf(document.activeElement),n=f.length;f[i<0?(e.shiftKey?n-1:0):(i+(e.shiftKey?n-1:1))%n].focus({preventScroll:true});}
-function closeDialog(dlg){if(dlg.id==='settings')closeSettings();else if(dlg.id==='story')closeStory();else setPaused(false);}
+function closeDialog(dlg){if(dlg.id==='settings')closeSettings();else if(dlg.id==='rooms')MP.dismiss();else if(dlg.id==='story')closeStory();else setPaused(false);}
 function dialogKey(e,dlg){const k=e.code,field=e.target&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
   if(k==='Tab'){trapTab(e,dlg);return;}
   if(k==='Escape'){e.preventDefault();closeDialog(dlg);return;}
@@ -2730,16 +2766,17 @@ function buildHeroPick(){
     b.append(n,r,d);b.addEventListener('click',()=>{heroChoice=k;view.porSel={k,t:performance.now()/1000};chirp(k);try{localStorage.setItem('skyclutch.hero',k);}catch(e){}box.querySelectorAll('.hero').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
     box.appendChild(b);}
 }
-function startGame(mode,teams,seed,daily){
+function startGame(mode,teams,seed,daily,room){
+  if(!room&&MP.session)MP.stop();
   const human=mode==='playing';if(story.open&&mode!=='attract')closeStory(true);
-  const diff=human&&!daily?nextDifficulty():undefined;// quick matches only; the daily keeps today's bots
+  const diff=human&&!daily&&!room?nextDifficulty():undefined;// quick matches only; daily and friend rooms keep normal bots
   if(diff!==undefined){career.bots=diff;saveCareer();}
-  const g=newGame({teams:teams||4,seed:seed||((Math.random()*1e9)|0),human,hero:heroChoice,difficulty:diff});
-  g.mode=daily?'daily':'quick';g.date=daily||null;
+  const g=newGame({teams:teams||4,seed:seed||((Math.random()*1e9)|0),human,hero:room?room.heroes[0]:heroChoice,heroes:room&&room.heroes,difficulty:diff});
+  g.mode=room?'room':daily?'daily':'quick';g.date=daily||null;g.online=!!room;if(room)g.humanId=room.slot;
   const eq=human?equipped():null,col=id=>(SS.cosmetic(id)||{}).color||null;
   view.cos=eq?{nest:eq.nest===SS.DEFAULT_EQUIPPED.nest?null:col(eq.nest),trail:col(eq.trail)}:null;view.trail=[];view.prog=null;
   view.hats=g.players.map(p=>p.isBot?(Math.random()<0.75?HAT_IDS[(Math.random()*HAT_IDS.length)|0]:null):(eq&&HAT[eq.hat]?eq.hat:null));// bots dress up for every match (cosmetic only)
-  if(human){const hero=g.players[0].hero.key;track('match_start',{mode:g.mode,hero});
+  if(human&&!room){const hero=g.players[0].hero.key;track('match_start',{mode:g.mode,hero});
     if(NET.me&&NET.state==='up'){const b={mode:g.mode,seed:g.seed,hero};if(daily)b.date=daily;// signed-in run: the server issues an attempt id at the start
       g.attemptP=api('/api/match/start',b).then(r=>r&&r.ok&&r.data&&typeof r.data.attemptId==='string'&&ID_RE.test(r.data.attemptId)?r.data.attemptId:null);}}
   prewarm(g);view.g=g;view.mode=mode;view.speed=1;view.resultsShown=false;view.finalShown=false;view.soloOut=false;view.feedV=-1;view.resOpen=false;view.paused=false;view.stopT=0;view.hudEggs=-1;AU.ph='';
@@ -2770,7 +2807,8 @@ function showResults(g,refresh){
     $('rWatch').hidden=g.over;if(!refresh)$('rProg').hidden=false;
     if(!refresh&&!view.resOpen)playJingle(won);
     if(!refresh)hatchStart(teamEggs(g,T),T.color,won);
-    if(T.place&&!refresh){const before=localStats(),streak0=streakNow();career.played++;career.places=lastPlaces().concat(T.place).slice(-5);if(won)career.wins++;if(!career.best||T.place<career.best)career.best=T.place;saveCareer();
+    if(g.online){$('rProg').hidden=true;$('rLine').textContent=(won?'Your flock held on together!':'A new Clutch Day is waiting.')+' Friend room · unranked.';}
+    if(T.place&&!refresh&&!g.online){const before=localStats(),streak0=streakNow();career.played++;career.places=lastPlaces().concat(T.place).slice(-5);if(won)career.wins++;if(!career.best||T.place<career.best)career.best=T.place;saveCareer();
       const mr=matchRecord(g,me,T),quests=questCheck({mode:mr.mode,hero:mr.hero,placement:mr.placement,eggs:mr.eggs,kills:mr.kills,steals:me.steals|0,towerDmg:Math.round(me.towerDmg||0),duration:mr.duration});
       $('rCopyT').textContent='Copy result';$('rCopy').classList.remove('ok');settleMatch(g,me,T,before,{quests,streak0});}
   }else{
@@ -2790,14 +2828,14 @@ function showResults(g,refresh){
     const ee=document.createElement('span');ee.className='e';ee.textContent=T.members.reduce((s,id)=>s+g.players[id].kills,0)+' pops';
     li.append(nm,dot,mm,ee);st.appendChild(li);}
   $('results').hidden=false;$('touch').hidden=true;view.resOpen=true;emoClose();
-  $('rAgain').textContent=me?(g.mode==='daily'?'Retry daily':'Play again'):'Play';$('rMenu').hidden=!me;
+  $('rAgain').textContent=g.online?'New friend room':me?(g.mode==='daily'?'Retry daily':'Play again'):'Play';$('rMenu').hidden=!me;
 }
 $('btnPlay').addEventListener('click',()=>{initAudio();startGame('playing',4);});
 $('btnWatch').addEventListener('click',()=>{initAudio();startGame('spectate',4);});
 $('btnDaily').addEventListener('click',startDaily);
 $('btnStory').addEventListener('click',()=>{initAudio();openStory();});
 $('storySkip').addEventListener('click',()=>closeStory());$('storyNext').addEventListener('click',()=>turnPage(1));$('storyBack').addEventListener('click',()=>turnPage(-1));$('storyCv').addEventListener('click',()=>turnPage(1));
-$('rAgain').addEventListener('click',()=>{if(view.g&&view.g.humanId<0){startGame('attract',4);showRecord();return;}if(view.g&&view.g.mode==='daily'){startDaily();return;}initAudio();startGame('playing',4);});
+$('rAgain').addEventListener('click',()=>{if(view.g?.online){MP.again();return;}if(view.g&&view.g.humanId<0){startGame('attract',4);showRecord();return;}if(view.g&&view.g.mode==='daily'){startDaily();return;}initAudio();startGame('playing',4);});
 $('rMenu').addEventListener('click',()=>{startGame('attract',4);showRecord();renderProfile();});
 $('btnProfile').addEventListener('click',()=>togglePanel('profPanel','btnProfile'));
 $('qToggle').addEventListener('click',()=>{const t=$('today'),open=t.classList.contains('shut');t.classList.toggle('shut',!open);$('qToggle').setAttribute('aria-expanded',String(open));});
@@ -3138,7 +3176,9 @@ function applySettings(){
   const on=settings.music||settings.sfx,b=$('btnMute');b.classList.toggle('off',!on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Sound on':'Sound off');b.title=on?'Sound on (M)':'Sound off (M)';}
 function pauseInfo(){const g=view.g,ul=$('pInfo');ul.innerHTML='';if(!g)return;const me=g.players[g.humanId],T=g.teams[me.team];let live=0;for(const t of g.teams)if(!t.out)live++;
   for(const txt of [phaseInfo(g).label,`${live} flocks left`,T.nest.alive?`${T.nest.eggs} ${T.nest.eggs===1?'egg':'eggs'} in your nest`:'Your nest fell',botWord(g.diff)]){if(!txt)continue;const li=document.createElement('li');li.textContent=txt;ul.appendChild(li);}
-  $('pHint').innerHTML=input.mode==='touch'?'Tap <b>Resume</b> to jump back in':'<kbd>Esc</kbd> to resume';}
+  $('pTitle').textContent=g.online?'Taking a break':'Paused';
+  $('pText').textContent=g.online?'Your flock keeps flying. A bot is covering you.':"The wind holds its breath. Nothing moves until you're back.";
+  $('pHint').innerHTML=g.online?'The match keeps playing. A bot covers you while this menu is open.':input.mode==='touch'?'Tap <b>Resume</b> to jump back in':'<kbd>Esc</kbd> to resume';}
 let leaveT=0;
 function armLeave(on){const b=$('pLeave');clearTimeout(leaveT);b.classList.toggle('armed',on);b.textContent=on?'Tap again to leave':'Leave match';if(on)leaveT=setTimeout(()=>armLeave(false),2600);}
 let pauseFrom=null;// where focus was when the pause card opened, to give it back on Resume
@@ -3152,7 +3192,7 @@ function setPaused(on,quiet){
   if(on){for(const k in keys)keys[k]=false;input.mouse.down=false;input.skill=input.ult=input.med=false;const T=input.touch;T.fire=T.nest=T.active=false;T.jx=T.jy=0;$('joy').hidden=true;
     document.querySelectorAll('.tb.act').forEach(b=>b.classList.remove('act'));if(!quiet){pauseInfo();armLeave(false);setTimeout(()=>{try{$('pResume').focus({preventScroll:true});}catch(e){}},0);}}
   else{acc=0;last=performance.now();if(shown){const f=pauseFrom;pauseFrom=null;focusBack(f);}}
-  musicDuck(on);if(!quiet)uiSfx(on?'pause':'resume');}
+  if(view.g?.online)MP.away(on);musicDuck(on);if(!quiet)uiSfx(on?'pause':'resume');}
 let setFrom=null;
 function openSettings(from){if(!$('settings').hidden)return;setFrom={from,focus:document.activeElement};if(from==='hud'&&canPause())setPaused(true,true);
   applySettings();$('settings').hidden=false;uiSfx('open');setTimeout(()=>{try{$('setClose').focus({preventScroll:true});}catch(e){}},0);}
@@ -3182,13 +3222,14 @@ function frame(now){
   const rdt=Math.min(0.1,(now-last)/1000);last=now;
   const g=view.g;musicUpdate(g);drawConfetti(now);
   if(story.open){drawStory(now,rdt);requestAnimationFrame(frame);return;}// the menu match waits behind the book
-  if(g&&view.paused){if(view.pauseDraw){view.pauseDraw=false;render(g,view.time,0);}requestAnimationFrame(frame);return;}// paused: the match loop is frozen
+  if(g&&view.paused&&!g.online){if(view.pauseDraw){view.pauseDraw=false;render(g,view.time,0);}requestAnimationFrame(frame);return;}// solo pause freezes; online matches continue on the server
   let dt=rdt;if(view.stopT>0&&g&&view.mode!=='attract'){view.stopT-=rdt;dt=rdt*0.06;}// hit-stop
   view.time+=dt;
   if(g){
-    acc+=dt*view.speed;let n=0;
-    while(acc>=C.tick&&n<10){if(g.humanId>=0&&view.mode==='playing')humanCtl(g);step(g,C.tick);acc-=C.tick;n++;}
-    if(n>=10)acc=0;
+    if(g.online)MP.frame(rdt);
+    else{acc+=dt*view.speed;let n=0;
+      while(acc>=C.tick&&n<10){if(g.humanId>=0&&view.mode==='playing')humanCtl(g);step(g,C.tick);acc-=C.tick;n++;}
+      if(n>=10)acc=0;}
     render(g,view.time,dt);
     if(view.mode!=='attract')updateHud(g,dt);
     if(view.mode==='attract'){view.attractSwitch-=dt;if(view.attractSwitch<=0){view.attractSwitch=12;nextFollow();}
@@ -3203,6 +3244,10 @@ function frame(now){
   if(view.hatch&&!$('results').hidden)drawHatch(now);
   requestAnimationFrame(frame);
 }
+
+const MP=SkyRooms.create({$,view,input,keys,HEROES,hero:()=>heroChoice,hat:()=>equipped().hat,audio:initAudio,controls:humanCtl,
+  closeStory:()=>{if(story.open)closeStory(true);},begin:(seed,heroes,slot)=>startGame('playing',4,seed,null,{heroes,slot}),
+  quit:()=>{startGame('attract',4);showRecord();renderProfile();}});
 
 /* ================= test hooks ================= */
 function summary(g,ms,steps){
@@ -3251,6 +3296,7 @@ window.SKY={
   streak(){return streakNow();},
   hats(){return{ids:HAT_IDS.slice(),worn:(view.hats||[]).slice(),portrait:view.porHat||null};},
   share(){return view.share||'';},
+  room(){return MP.inspect();},
   nextUnlock(s){return nextUnlock(s||statsNow());},
   confetti(){return conf.p.length;},
   drawBird(c,o){drawBird(c.getContext('2d'),o);return true;},
@@ -3267,7 +3313,7 @@ function boot(data){
   if(window.matchMedia&&window.matchMedia('(max-width:560px)').matches){$('today').classList.add('shut');$('qToggle').setAttribute('aria-expanded','false');}
   resize();initClouds();showRecord();buildHeroPick();buildCallSelects();renderProfile();applySettings();
   if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches){setInputMode('touch');$('ctlText').innerHTML='Left thumb moves · <b>FIRE</b> auto-aims · <b>SKILL</b> and <b>ULT</b> use your hero powers · <b>MED</b> heals · hold <b>NEST</b> to move your nest';}
-  drawGull($('narrGull'));startGame('attract',4);if(!ls.get(STORY_KEY,0))openStory();netBoot();
+  drawGull($('narrGull'));startGame('attract',4);if(!ls.get(STORY_KEY,0))openStory();netBoot();MP.boot();
   requestAnimationFrame(t=>{last=t;frame(t);});
 }
 window.addEventListener('resize',()=>{resize();view.miniT=0;view.pauseDraw=true;});

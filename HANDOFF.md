@@ -2,6 +2,11 @@
 
 Owner: Tina. Moved on 2026-10-19 from a Claude cloud session into this folder so the build can run locally in Claude Code, next to Codex CLI.
 
+Current scope update (2026-10-20): Tina approved Cloudflare Free friend rooms:
+keep the game on Sites, two humans on one flock, six bots filling the other slots.
+This supersedes the original multiplayer exclusion below. See
+`docs/MULTIPLAYER.md`; offline solo play and the existing ranked daily remain.
+
 ## Where things stand
 
 - **Game:** Skyclutch v3. It merges Honor of Kings (hero roles, skill + ultimate, in-match levels, towers guarding a base) with Free Fire (short battle royale, shrinking zone, duos, runs on low-end devices). Tina ruled out Roblox (a platform, not one game) and Minecraft.

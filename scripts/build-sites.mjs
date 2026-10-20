@@ -23,6 +23,8 @@ for (const [name, mime] of [
   ['index.html', 'text/html; charset=utf-8'],
   ['admin.html', 'text/html; charset=utf-8'],
   ['shared.js', 'text/javascript; charset=utf-8'],
+  ['room-wire.js', 'text/javascript; charset=utf-8'],
+  ['rooms-client.js', 'text/javascript; charset=utf-8'],
 ]) assets['/' + name] = {body: read('game/' + name), mime};
 
 const output = `${shared}\n${api.replace("import '../game/shared.js';", '')}\n` +

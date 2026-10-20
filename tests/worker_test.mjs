@@ -18,7 +18,7 @@ const worker = {
 const request = (path, options) => new Request('https://local.invalid' + path, options);
 
 test('packaged assets preserve the game, admin page, and shared rules byte for byte', async () => {
-  for (const [path, file] of [['/', 'index.html'], ['/index.html', 'index.html'], ['/admin.html', 'admin.html'], ['/shared.js', 'shared.js']]) {
+  for (const [path, file] of [['/', 'index.html'], ['/index.html', 'index.html'], ['/admin.html', 'admin.html'], ['/shared.js', 'shared.js'], ['/room-wire.js', 'room-wire.js'], ['/rooms-client.js', 'rooms-client.js']]) {
     const response = await worker.fetch(request(path), {});
     assert.equal(response.status, 200);
     assert.equal(await response.text(), read('game/' + file));

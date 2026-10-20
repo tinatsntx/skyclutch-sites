@@ -94,7 +94,8 @@ function requestFromNode(req) {
 
 export function startServer({ port = Number(process.env.PORT || 8787), config = readDotEnv(resolve(projectRoot, '.env')) } = {}) {
   const env = { DB: createDB(databasePath(config)), OWNER_EMAIL: process.env.OWNER_EMAIL ?? config.OWNER_EMAIL ?? '',
-    METRICS_SINCE: process.env.METRICS_SINCE ?? config.METRICS_SINCE ?? '' };
+    METRICS_SINCE: process.env.METRICS_SINCE ?? config.METRICS_SINCE ?? '',
+    ROOMS_URL: process.env.ROOMS_URL ?? config.ROOMS_URL ?? '' };
   const server = createServer(async (req, res) => {
     try {
       const route = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;

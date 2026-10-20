@@ -10,17 +10,18 @@ authorized deployment.
 
 | Item | Value |
 |---|---|
-| Assets | `game/index.html`, `game/admin.html`, `game/shared.js` |
+| Assets | `game/index.html`, `game/admin.html`, `game/shared.js`, `game/room-wire.js`, `game/rooms-client.js` |
 | Build | `node scripts/build-sites.mjs` (or `npm run build`); no dependencies |
 | Artifact | `dist/server/index.js` and `dist/.openai/hosting.json` |
 | Server source | `server/worker.mjs`: `/api/*` goes to `server/api.mjs`; other requests use assets |
-| Asset serving | Build embeds the three assets byte for byte and supplies the existing Worker's `ASSETS` interface |
+| Asset serving | Build embeds the five assets byte for byte and supplies the existing Worker's `ASSETS` interface |
 | Database | D1, logical binding **DB** in `.openai/hosting.json` |
 | Hosted schema | `drizzle/0000_initial.sql` plus `drizzle/meta/_journal.json`; Sites packages and applies migrations during deployment |
 | R2 | Not used |
 | Owner secret | Set `OWNER_EMAIL` in the site's Settings; never put its value in source or prompts |
 | Metrics cutoff | Optional `METRICS_SINCE` in the site's Settings (`YYYY-MM-DD` UTC, or an ISO timestamp ending in `Z`). Retention counts only players first seen on or after it; earlier data is kept. Blank counts everyone |
 | Sign-in | `/signin-with-chatgpt` and `/signout-with-chatgpt`, handled by Sites |
+| Friend rooms | Optional public `ROOMS_URL` setting; see [MULTIPLAYER.md](MULTIPLAYER.md) for the separate Cloudflare Free backend |
 
 For this fresh Sites database, use the initial migration, which matches the full
 current `server/schema.sql`. Do **not** then apply

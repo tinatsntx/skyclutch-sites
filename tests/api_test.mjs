@@ -883,6 +883,19 @@ test('daily scores from before the attempt upgrade remain reserved', async t => 
   assert.equal((await db.prepare('SELECT score FROM daily_scores').first()).score, first.data.score);
 }));
 
+test('friend-room configuration works without D1 and fails closed for unsafe endpoints', async () => {
+  const config = async (value, base = 'https://skyclutch.test') => {
+    const r = await handle(new Request(base + '/api/rooms/config'), {ROOMS_URL: value});
+    assert.equal(r.status, 200); return r.json();
+  };
+  for (const value of [undefined, '', 'http://example.test', 'https://user:pass@example.test',
+    'https://example.test/path', 'https://example.test/?token=bad', 'javascript:bad', 'http://127.0.0.1:8788']) {
+    assert.deepEqual(await config(value), {enabled: false, endpoint: null});
+  }
+  assert.deepEqual(await config('https://rooms.example.test/'), {enabled: true, endpoint: 'https://rooms.example.test'});
+  assert.deepEqual(await config('http://127.0.0.1:8788', 'http://127.0.0.1:8787'), {enabled: true, endpoint: 'http://127.0.0.1:8788'});
+});
+
 after(() => {
   for (const body of responseBodies) assert.equal(body.includes('@'), false, `response leaked an email-shaped value: ${body}`);
 });

@@ -317,7 +317,7 @@ export async function handle(request, env, opts = {}) {
     const now = opts.now ?? Date.now();
     const url = new URL(request.url), route = url.pathname;
     const methods = {'/api/me': 'GET', '/api/profile': 'POST', '/api/daily': 'GET', '/api/match': 'POST', '/api/match/start': 'POST',
-      '/api/leaderboard': 'GET', '/api/events': 'POST', '/api/admin/retention': 'GET'};
+      '/api/leaderboard': 'GET', '/api/events': 'POST', '/api/admin/retention': 'GET', '/api/rooms/config': 'GET'};
     if (!Object.hasOwn(methods, route)) fail(404, 'not_found');
     if (request.method !== methods[route]) return new Response(JSON.stringify({error: 'method_not_allowed'}), {
       status: 405, headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', allow: methods[route]},
@@ -326,6 +326,15 @@ export async function handle(request, env, opts = {}) {
     const origin = request.headers.get('origin');
     if (request.method === 'POST' && origin !== null && origin !== url.origin) fail(403, 'cross_origin');
     if (route === '/api/daily') { const date = dateAt(now); return json({date, seed: S.dailySeed(date)}); }
+    if (route === '/api/rooms/config') {
+      let endpoint = null;
+      try {
+        const u = new URL(env.ROOMS_URL);
+        const local = ['localhost', '127.0.0.1'].includes(url.hostname) && ['localhost', '127.0.0.1'].includes(u.hostname) && u.protocol === 'http:';
+        if ((u.protocol === 'https:' || local) && !u.username && !u.password && !u.search && !u.hash && u.pathname === '/') endpoint = u.origin;
+      } catch {}
+      return json({enabled: endpoint !== null, endpoint});
+    }
     if (route === '/api/admin/retention') {
       if (!isOwner(request, env)) fail(403, 'forbidden');
       return json(await retention(env.DB, now, env));
