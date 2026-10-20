@@ -1489,9 +1489,13 @@ function musicUpdate(g){
 // The lookahead scheduler only runs while the page is visible: it stops on hide and starts once on show (never two at a time).
 function musStart(){if(actx&&!AU.timer&&document.visibilityState!=='hidden')AU.timer=setInterval(musTick,40);}
 function musStop(){if(AU.timer){clearInterval(AU.timer);AU.timer=0;}}
+function audioSession(){try{if(navigator.audioSession)navigator.audioSession.type=settings.music||settings.sfx?'playback':'ambient';}catch(e){}}// iPhone: use media volume, including in Silent Mode; release it when muted
+function resumeAudio(){if(!actx||document.visibilityState==='hidden')return;
+  if(actx.state==='suspended'||actx.state==='interrupted')try{actx.resume().catch(()=>{});}catch(e){}// a call or autoplay restriction may require another tap
+  musStart();}
 function initAudio(){try{
   if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC({latencyHint:'interactive'});AU.G=mkGraph(actx);musStart();applySettings();}
-  if(actx.state==='suspended'&&document.visibilityState!=='hidden')actx.resume();}catch(e){actx=null;AU.G=null;}}
+  resumeAudio();}catch(e){musStop();actx=null;AU.G=null;}}
 async function renderOffline(name,sec,lvl,pcm){// test hook: render a song, jingle or effect offline and report levels
   const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,sr=22050,c=new OC(2,Math.round(sr*sec),sr),G=mkGraph(c);G.mus.gain.value=0.49;G.fx.gain.value=0.64;
   if(JINGLES[name])JINGLES[name](songCtx(c,G,null,()=>0),0.05);
@@ -3281,7 +3285,7 @@ function canPause(){const g=view.g;return !!g&&view.mode==='playing'&&g.humanId>
 function swSet(id,on){$(id).setAttribute('aria-checked',String(!!on));}
 function rngSet(id,v,on,row){const el=$(id),pc=Math.round(v*100);if(document.activeElement!==el)el.value=pc;el.style.setProperty('--v',pc+'%');$('o'+id.slice(1)).textContent=pc+'%';$(row).classList.toggle('dim',!on);}
 function applySettings(){
-  if(actx&&AU.G){const t=actx.currentTime;AU.G.mus.gain.setTargetAtTime(settings.music?settings.musicVol*settings.musicVol:0,t,0.06);AU.G.fx.gain.setTargetAtTime(settings.sfx?settings.sfxVol*settings.sfxVol:0,t,0.03);}
+  if(actx&&AU.G){audioSession();const t=actx.currentTime;AU.G.mus.gain.setTargetAtTime(settings.music?settings.musicVol*settings.musicVol:0,t,0.06);AU.G.fx.gain.setTargetAtTime(settings.sfx?settings.sfxVol*settings.sfxVol:0,t,0.03);}
   document.body.classList.toggle('calm',settings.calm);
   swSet('sMusic',settings.music);swSet('sSfx',settings.sfx);swSet('sCalm',settings.calm);swSet('sVibe',settings.vibe);
   rngSet('vMusic',settings.musicVol,settings.music,'rowMusic');rngSet('vSfx',settings.sfxVol,settings.sfx,'rowSfx');
@@ -3323,10 +3327,11 @@ $('settings').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSe
 $('btnPause').addEventListener('click',()=>setPaused(true));$('pResume').addEventListener('click',()=>setPaused(false));
 $('pLeave').addEventListener('click',()=>{if($('pLeave').classList.contains('armed')){armLeave(false);leaveMatch();}else armLeave(true);});
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('button,a.lnk'):null;if(b&&!b.dataset.q&&!b.closest('.tbtns,.abar'))uiSfx('click');},true);// soft UI click
-for(const ev of ['pointerdown','keydown'])window.addEventListener(ev,()=>initAudio(),true);// audio starts on the first tap or key (browser autoplay rules)
+for(const ev of ['pointerdown','pointerup','touchend','click','keydown'])window.addEventListener(ev,()=>initAudio(),{capture:true,passive:true});// phones grant audio activation on release, even when a control suppresses its click
 window.addEventListener('pagehide',()=>releaseTouch());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){releaseTouch();if(canPause())setPaused(true);musStop();if(actx&&actx.state==='running')actx.suspend();}
-  else{if(actx&&actx.state==='suspended')actx.resume();musStart();}});
+window.addEventListener('pageshow',resumeAudio);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){releaseTouch();if(canPause())setPaused(true);musStop();if(actx&&(actx.state==='running'||actx.state==='interrupted'))try{actx.suspend().catch(()=>{});}catch(e){}}
+  else resumeAudio();});
 
 /* ================= loop ================= */
 let acc=0,last=performance.now(),running=true;
