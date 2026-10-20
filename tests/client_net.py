@@ -61,8 +61,9 @@ with sync_playwright() as pw:
     ctx=b.new_context(viewport={'width':1280,'height':800}); ctx.add_init_script(SEEN); pg=ctx.new_page(); errs=watch(pg,'signed')
     posts={'match':[],'start':[],'events':[],'beacons':[],'profile':[]}; st={'counted':True,'start_fail':False,'hold':False,'held':[],'ev_status':None,'n':0}
     CS='Pilot-0a1b2c3d4e'
-    me={'signedIn':True,'callsign':CS,'xp':120,'level':2,'cosmetics':['nest_classic','nest_moss','trail_none'],
-        'equipped':{'nest':'nest_moss','trail':'trail_none'},'stats':{'matches':3,'wins':0,'dailyDays':0},
+    # Shapes follow server/api.mjs: equipped has the hat slot, stats carry the streak, cosmetics include the rule-free defaults.
+    me={'signedIn':True,'callsign':CS,'xp':120,'level':2,'cosmetics':['nest_classic','nest_moss','trail_none','hat_none'],
+        'equipped':{'nest':'nest_moss','trail':'trail_none','hat':'hat_none'},'stats':{'matches':3,'wins':0,'dailyDays':0,'streak':0},
         'daily':{'date':'2000-01-01','played':False,'score':None,'rank':None},'email':'alice@example.test'}  # extra field must never render
     def mock(route):
         req=route.request; path=req.url.split('?')[0][len(BASE):]; body=json.loads(req.post_data) if req.post_data else None
@@ -79,7 +80,8 @@ with sync_playwright() as pw:
             st['n']+=1; out={'attemptId':f'attempt_{st["n"]:04d}'}
         elif path=='/api/match':
             posts['match'].append(body); sc={1:100,2:60,3:35,4:15}.get(body.get('placement'),0)+15*body.get('eggs',0)+10*body.get('kills',0)
-            out={'xpGained':42,'xp':162,'level':2,'unlocked':['trail_sky'] if st['counted'] else [],'counted':st['counted'],'rank':3,'score':sc}; st['counted']=False
+            un=['trail_sky'] if st['counted'] else []
+            out={'xpGained':42,'xp':162,'level':2,'unlocked':un,'cosmetics':me['cosmetics']+['trail_sky'],'streak':1,'counted':st['counted'],'rank':3,'score':sc}; st['counted']=False
         elif path=='/api/profile':
             posts['profile'].append(body)
             if body.get('callsign')=='Swift Falcon': return route.fulfill(status=409,content_type='application/json',body='{"error":"callsign_taken"}')
