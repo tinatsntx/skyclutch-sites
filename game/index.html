@@ -356,6 +356,24 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
 .room-note{font-size:13px;color:var(--ink-dim)}.room-status{min-height:22px;color:#bff1df}
 #roomBanner{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:90vw;padding:7px 12px;border-radius:12px;background:rgba(13,22,40,.9);border:1px solid #55cbbd;color:var(--ink);font:700 12px var(--f-body);z-index:8;pointer-events:none}
 @media(max-width:560px){#roomBanner{bottom:auto;top:43%;font-size:11px}}
+/* Phone play: keep the centre clear; map, equipment and help live in Pause. */
+.phone-match{display:none}
+body.touchmode .hud-tl{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));width:132px;padding:6px 8px;gap:5px}
+body.touchmode .hud-tl .hud-detail,body.touchmode .hud-tl .ally,body.touchmode #hCarry,body.touchmode .mini,body.touchmode .narr,body.touchmode .coach,body.touchmode .touch-hint{display:none!important}
+body.touchmode .lives{gap:6px}body.touchmode .lives b{font-size:19px}body.touchmode .lives .lbl{font-size:10px}
+body.touchmode .egg-ico{width:12px;height:16px}body.touchmode .hud-hp .lab{min-width:22px;font-size:10px}
+body.touchmode .hud-tc{top:calc(8px + env(safe-area-inset-top,0px));bottom:auto;left:calc(148px + env(safe-area-inset-left,0px));right:calc(60px + env(safe-area-inset-right,0px));transform:none;max-width:none;gap:3px}
+body.touchmode .phase{font-size:10px;line-height:1.25;padding:5px 7px;white-space:normal;box-sizing:border-box;max-width:100%}
+body.touchmode .left{font-size:10px}body.touchmode .left b{font-size:11px}
+body.touchmode .hbtns{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px))}
+body.touchmode #btnMute,body.touchmode #btnSet{display:none}body.touchmode #btnPause{width:44px;height:44px}
+body.touchmode .prompt,body.touchmode.narr-on .prompt{top:calc(104px + env(safe-area-inset-top,0px));bottom:auto;max-width:calc(100vw - 32px);font-size:11px;padding:5px 9px}
+body.touchmode .toast{top:calc(70px + env(safe-area-inset-top,0px));bottom:auto;font-size:11px;padding:5px 9px;max-width:calc(100vw - 32px)}
+body.touchmode #roomBanner{top:calc(138px + env(safe-area-inset-top,0px));bottom:auto;font-size:11px}
+body.touchmode .phone-match{display:block;margin:10px 0 16px;text-align:left;font-size:13px;color:var(--ink-dim)}
+.phone-match summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;color:var(--ink);font-weight:700}
+.phone-match canvas{display:block;width:160px;height:160px;margin:8px auto;border:1px solid var(--panel-line);border-radius:10px;background:rgba(8,14,28,.75)}
+.phone-match p{line-height:1.5;margin:8px 0}
 </style>
 
 <canvas id="cv" aria-label="Skyclutch game world"></canvas>
@@ -364,10 +382,10 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
 <div id="hud" class="hud" hidden>
   <div class="hud-tl panel">
     <div class="row lives" id="hLives"><span class="egg-ico"></span><b id="hEggs">4</b><span class="lbl" id="hEggLbl">team lives<br>in the nest</span></div>
-    <div class="row"><span class="lab" id="hTowerLab">Tower</span><div class="bar tower" id="hTowerBar"><i id="hTower"></i></div></div>
-    <div class="row"><span class="lab">You</span><div class="bar hp" id="hHpWrap"><i id="hHp"></i></div></div>
-    <div class="row"><span class="lv" id="hLv">Lv 1</span><div class="bar xp"><i id="hXp"></i></div></div>
-    <div class="loot">
+    <div class="row hud-detail"><span class="lab" id="hTowerLab">Tower</span><div class="bar tower" id="hTowerBar"><i id="hTower"></i></div></div>
+    <div class="row hud-hp"><span class="lab">You</span><div class="bar hp" id="hHpWrap"><i id="hHp"></i></div></div>
+    <div class="row hud-detail"><span class="lv" id="hLv">Lv 1</span><div class="bar xp"><i id="hXp"></i></div></div>
+    <div class="loot hud-detail">
       <span><i style="background:#4cc9f0"></i><b id="hGun">Blaster</b></span>
       <span><i style="background:#9aa3b1"></i><b id="hVest">No vest</b></span>
       <span><i style="background:#ff6b6b"></i><b id="hMed">0 meds</b></span>
@@ -505,6 +523,7 @@ body.calm .flame.bump svg,body.calm .rstreak svg,body.calm .q.new,body.calm .q.n
     <h2 class="ptitle" id="pTitle">Paused</h2>
     <p class="tag" id="pText">The wind holds its breath. Nothing moves until you're back.</p>
     <ul class="pinfo" id="pInfo"></ul>
+    <details class="phone-match" id="pDetails"><summary>Map, equipment &amp; how to play</summary><canvas id="pMini" width="264" height="264" aria-label="Match map"></canvas><p id="pLoadout"></p><p>Left thumb moves. Drag your right thumb to aim and fire, or tap FIRE to auto-aim. SKILL and ULT use your last aim. MED heals; hold NEST on safe ground to move or rebuild your nest.</p><p id="pTip"></p></details>
     <div class="pbtns">
       <button class="btn primary" id="pResume" type="button" data-q="1">Resume</button>
       <button class="btn" id="pSet" type="button" data-q="1">Settings</button>
@@ -2412,6 +2431,7 @@ function drawMini(g){
     mc.beginPath();mc.moveTo(X,Y-s);mc.lineTo(X+s,Y);mc.lineTo(X,Y+s);mc.lineTo(X-s,Y);mc.closePath();mc.fill();}
   for(const p of g.players){if(p.st!==0)continue;const me=p.id===g.humanId||(view.mode!=='playing'&&p.id===view.followId);
     mc.fillStyle=me?'#fff':p.color;mc.beginPath();mc.arc(pad+p.x*sc,pad+p.y*sc,(me?3.2:1.8)*view.dpr,0,TAU);mc.fill();}
+  if(view.paused){const map=$('pMini');map.width=m.width;map.height=m.height;map.getContext('2d').drawImage(m,0,0);}
 }
 function phaseInfo(g){
   const pd=g.phaseDur,spd=pd*0.55;
@@ -2446,7 +2466,7 @@ function updateHud(g,dt){
   $('hEggs').textContent=n.alive?n.eggs:'0';
   if(playing&&n.alive&&view.hudEggs>=0&&n.eggs>view.hudEggs){const el=$('hLives');el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}view.hudEggs=n.alive?n.eggs:0;
   $('hLives').classList.toggle('lost',!n.alive||n.eggs===0);
-  $('hEggLbl').innerHTML=n.alive?(playing?'team lives<br>in the nest':`${flock(T)}<br>lives`):'nest<br>lost';
+  $('hEggLbl').innerHTML=input.mode==='touch'?(n.alive?'eggs':'nest lost'):n.alive?(playing?'team lives<br>in the nest':`${flock(T)}<br>lives`):'nest<br>lost';
   $('hTowerBar').style.setProperty('--tc',T.color);$('hTower').style.width=(n.alive?T.tower.hp/C.towerHp*100:0)+'%';
   $('hTowerLab').textContent=T.tower.hp>0&&n.alive?'Tower':'Down';
   $('hHp').style.width=Math.max(0,p.hp/p.maxHp*100)+'%';$('hHpWrap').classList.toggle('low',p.hp<p.maxHp*0.4);
@@ -2466,7 +2486,8 @@ function updateHud(g,dt){
     else if(g.t<12){msg='Open crates to gear up, then knock down a rival tower and steal their eggs';info=true;}
     if(input.mode==='touch')msg=msg.replace('Hold R','Hold NEST').replace('hold R','hold NEST');
   }
-  pr.hidden=!msg||!!coach.cur;if(msg){pr.textContent=msg;pr.classList.toggle('info',info);}
+  if(input.mode==='touch')msg=!n.alive?'Nest lost · hold NEST to rebuild':n.alive&&g.fallAt[n.ty*g.S+n.tx]-g.t<25?'Move your nest · hold NEST on safe ground':p.carry?'Carry the egg home':T.tower.hp<=0?'Tower down · guard your eggs':'';
+  pr.hidden=!msg||(input.mode!=='touch'&&!!coach.cur)||!playing||p.st===2;if(msg){pr.textContent=msg;pr.classList.toggle('info',info);}
   if(view.mode==='spectate'){$('specName').textContent=`${p.name} · ${SPECIES[p.hero.key]} ${p.hero.name} · ${flock(T)}`;$('specSpeed').textContent=view.speed+'×';}
 }
 
@@ -3292,6 +3313,9 @@ function applySettings(){
   const on=settings.music||settings.sfx,b=$('btnMute');b.classList.toggle('off',!on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Sound on':'Sound off');b.title=on?'Sound on (M)':'Sound off (M)';}
 function pauseInfo(){const g=view.g,ul=$('pInfo');ul.innerHTML='';if(!g)return;const me=g.players[g.humanId],T=g.teams[me.team];let live=0;for(const t of g.teams)if(!t.out)live++;
   for(const txt of [phaseInfo(g).label,`${live} flocks left`,T.nest.alive?`${T.nest.eggs} ${T.nest.eggs===1?'egg':'eggs'} in your nest`:'Your nest fell',botWord(g.diff)]){if(!txt)continue;const li=document.createElement('li');li.textContent=txt;ul.appendChild(li);}
+  $('pDetails').open=false;drawMini(g);
+  $('pLoadout').textContent=`Lv ${me.lvl} · ${Math.max(0,Math.round(me.hp))}/${Math.round(me.maxHp)} health · ${GUN[me.gun].name} · ${me.vest?'Vest '+me.vest:'No vest'} · ${me.meds} meds · Tower ${T.nest.alive?Math.round(T.tower.hp/C.towerHp*100):0}%`;
+  $('pTip').textContent=$('prompt').hidden?'Guard your nest, collect eggs and stay ahead of the crumbling edge.':$('prompt').textContent;
   $('pTitle').textContent=g.online?'Taking a break':'Paused';
   $('pText').textContent=g.online?'Your flock keeps flying. A bot is covering you.':"The wind holds its breath. Nothing moves until you're back.";
   $('pHint').innerHTML=g.online?'The match keeps playing. A bot covers you while this menu is open.':input.mode==='touch'?'Tap <b>Resume</b> to jump back in':'<kbd>Esc</kbd> to resume';}

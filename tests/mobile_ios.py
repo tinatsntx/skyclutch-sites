@@ -82,7 +82,14 @@ def core(pg,cdp,eng):
     pg.tap('#hero-ranger'); pg.tap('#btnPlay'); pg.wait_for_timeout(900)
     pg.wait_for_function('SKY.view.g&&SKY.view.g.t>0.6',timeout=8000)
     check('touch controls shown in a match',pg.is_visible('#tbFire') and pg.is_visible('#touch'))
-    check('touch hint names the aim stick','right thumb' in pg.inner_text('#touchHint'),pg.inner_text('#touchHint'))
+    check('touch instructions are in Pause, clear of play',pg.is_hidden('#touchHint') and 'right thumb' in pg.text_content('#pDetails'))
+    check('phone play hides map, narration and expanded status',all(pg.is_hidden(s) for s in ['#mini','#narr','#coach','.hud-tl .loot','#hLv','#btnSet','#btnMute']))
+    layout=pg.evaluate("""()=>{const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return{l:r.left,r:r.right,t:r.top,b:r.bottom}};return{status:box('.hud-tl'),phase:box('.hud-tc'),pause:box('#btnPause')}}""")
+    check('phone status stays in the top 64px without overlapping Pause',max(layout[k]['b'] for k in layout)<=64 and layout['status']['r']<layout['phase']['l'] and layout['phase']['r']<layout['pause']['l'],layout)
+    pg.tap('#btnPause'); pg.tap('#pDetails summary')
+    check('Pause opens the map, equipment and help',pg.is_visible('#pMini') and 'health' in pg.inner_text('#pLoadout') and 'Left thumb' in pg.inner_text('#pDetails'))
+    check('Pause map is drawn',pg.evaluate("(()=>{const c=document.getElementById('pMini'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;return d.some((v,i)=>i%4===3&&v>0)})()"))
+    pg.tap('#pResume')
     check('play: no sideways scroll',no_hscroll(pg))
     vw,vh=pg.evaluate('[innerWidth,innerHeight]')
     L0=(90,vh*0.62); R0=(vw*0.74,vh*0.5)
@@ -161,7 +168,7 @@ def core(pg,cdp,eng):
     pg.wait_for_timeout(120); a=aim(pg)
     check('FIRE released: stops firing',not a['fireBtn'] and not a['ctl']['fire'],a)
     # the aim stick never starts on the buttons, emote, pause cluster or minimap
-    spots=pg.evaluate("""()=>['tbSkill','tbEmote','btnPause','mini'].map(id=>{const b=document.getElementById(id).getBoundingClientRect();return[id,b.left+b.width/2,b.top+b.height/2]})""")
+    spots=pg.evaluate("""()=>['tbSkill','tbEmote','btnPause','mini'].filter(id=>document.getElementById(id).getClientRects().length).map(id=>{const b=document.getElementById(id).getBoundingClientRect();return[id,b.left+b.width/2,b.top+b.height/2]})""")
     bad=[]
     for sid,x,y in spots:
         if sid in ('mini',):  # the minimap lets touches through to the canvas; the stick must refuse them

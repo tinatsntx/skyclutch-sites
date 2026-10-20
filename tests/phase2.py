@@ -180,13 +180,13 @@ with sync_playwright() as pw:
     m.tap('#btnPlay')
     check('phone: coach move hint',until(m,"SKY.coach().cur==='move'",4000))
     check('phone: touch wording',('Drag' in m.inner_text('#coachTxt')) and m.query_selector('#coach kbd') is None,m.inner_text('#coachTxt'))
+    check('phone: long coaching text stays out of the play area',m.is_hidden('#coach') and m.is_hidden('#touchHint'))
     shot(m,'coach_mobile')
     m.evaluate("SKY.view.g.t=SKY.C.grace-6")
     check('phone: narrator speaks',until(m,"document.getElementById('narrTxt').textContent.includes('Updraft is fading')&&!document.getElementById('narr').hidden",7000))
-    m.wait_for_timeout(600); nb=box(m,'#narr')  # after the slide-in
-    check('phone: narrator off the centre and on screen',off_centre(nb) and nb['x']>=0 and nb['x']+nb['w']<=390,nb)
-    if m.is_visible('#coach'): check('phone: coach and narrator do not overlap',not overlap(box(m,'#coach'),nb),(box(m,'#coach'),nb))
-    for bt in ['#tbFire','#tbSkill','#btnPause']: check(f'phone: narrator clear of {bt}',not overlap(box(m,bt),nb))
+    check('phone: narration and minimap stay off the playing area',m.is_hidden('#narr') and m.is_hidden('#mini'))
+    m.evaluate("()=>{const g=SKY.view.g,n=g.teams[g.players[0].team].nest;g.fallAt[n.ty*g.S+n.tx]=g.t+20;}")
+    check('phone: urgent nest warning still appears despite coaching',until(m,"!document.getElementById('prompt').hidden&&document.getElementById('prompt').textContent.includes('hold NEST')",2000))
     shot(m,'narr_mobile')
     win(m,4); results(m)
     # the hatch is frame-driven, so a busy machine can take longer than the 4 s it normally needs

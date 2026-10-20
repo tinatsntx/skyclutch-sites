@@ -139,7 +139,8 @@ with sync_playwright() as pw:
     m.tap('#setDone'); m.wait_for_timeout(200)
     shot(m,'menu_mobile')
     m.tap('#hero-mender'); m.tap('#btnPlay'); m.wait_for_timeout(1200)
-    for bt in ['#btnMute','#btnSet','#btnPause']:
+    check('phone: sound and settings are tucked into Pause',m.is_hidden('#btnMute') and m.is_hidden('#btnSet'))
+    for bt in ['#btnPause']:
         bb=m.query_selector(bt).bounding_box(); check(f'phone: {bt} on screen and at least 40 px',bb and bb['x']>=0 and bb['x']+bb['width']<=390 and bb['width']>=40,bb)
     shot(m,'play_mobile')
     m.evaluate("SKY.audio.play('bank');SKY.audio.play('hurt')")
