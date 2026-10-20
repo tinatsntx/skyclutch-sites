@@ -17,12 +17,13 @@ with sync_playwright() as pw:
     for m in (7919,104729,15485863):
         sims+=pg.evaluate(f"()=>{{const o=[];for(let s=1;s<={N//3};s++)o.push(window.SKY.simulate({{teams:4,seed:s*{m}}}));return o;}}")
     idle=pg.evaluate("()=>{const o=[];for(let s=1;s<=60;s++)o.push(window.SKY.simulate({teams:4,seed:s*104729,idleHuman:true}));return o;}")
+    gentle=pg.evaluate("()=>{const o=[];for(let s=1;s<=60;s++)o.push(window.SKY.simulate({teams:4,seed:s*104729,idleHuman:true,difficulty:'gentle'}));return o;}")
     scale={n:pg.evaluate(f"()=>{{const o=[];for(let s=1;s<=3;s++)o.push(window.SKY.simulate({{teams:{n},seed:s*31}}));return o;}}") for n in (4,8,16,32,64)}
     mem=pg.evaluate("()=>{const m0=performance.memory.usedJSHeapSize;for(let s=1;s<=40;s++)window.SKY.simulate({teams:4,seed:9000+s});if(window.gc)window.gc();const m1=performance.memory.usedJSHeapSize;for(let s=41;s<=80;s++)window.SKY.simulate({teams:4,seed:9000+s});if(window.gc)window.gc();return {m0,m1,m2:performance.memory.usedJSHeapSize};}")
     bench={n:pg.evaluate(f"()=>window.SKY.bench({{teams:{n},frames:240,warm:{w},seed:11}})") for n,w in ((4,900),(8,1600),(16,900),(64,900))}
     pg.screenshot(path=f'{OUT}/stress_bench.png')
     b.close()
-json.dump({'sims':sims,'idle':idle,'scale':scale,'mem':mem,'bench':bench},open(f'{OUT}/stress_raw.json','w'))
+json.dump({'sims':sims,'idle':idle,'gentle':gentle,'scale':scale,'mem':mem,'bench':bench},open(f'{OUT}/stress_raw.json','w'))
 print('errors',len(errs)); [print(' ',e) for e in errs[:12]]
 n=len(sims); w=Counter(s['winner'] for s in sims); obs=n/4
 print('matches',n,'wins by team slot',sorted(w.items()),'chi2(df3)',round(sum((w.get(k,0)-obs)**2/obs for k in range(4)),2),'crit 7.81')
@@ -42,6 +43,8 @@ for h in ['guardian','ranger','striker','mender']:
     print(f"hero {h:9s} picks {app[h]:4d} winrate {win[h]/app[h]*100:5.1f}% (fair 25.0)  kills {stt.mean(kills[h]):.2f} deaths {stt.mean(deaths[h]):.2f} lvl {stt.mean(lv[h]):.2f} dmg {stt.mean(dmg[h]):.0f}")
 fd=[x['humanFirstDeath'] for x in idle if x['humanFirstDeath'] is not None]; ho=[x['humanOutAt'] for x in idle if x['humanOutAt'] is not None]
 print('idle human first death median',stt.median(fd) if fd else None,'out median',stt.median(ho) if ho else None,'survived',sum(1 for x in idle if x['humanOutAt'] is None))
+fd=[x['humanFirstDeath'] for x in gentle if x['humanFirstDeath'] is not None]; ho=[x['humanOutAt'] for x in gentle if x['humanOutAt'] is not None]
+print('idle human vs gentle bots: first death median',stt.median(fd) if fd else None,'out median',stt.median(ho) if ho else None,'survived',sum(1 for x in gentle if x['humanOutAt'] is None),'invalid',sum(x['invalid'] for x in gentle))
 for k,r in scale.items(): print('scale teams',k,'players',r[0]['teams']*2,'map',r[0]['mapSize'],'msPerStep',[x['msPerStep'] for x in r],'dur',[x['duration'] for x in r],'stuck',[x['stats']['stuckEvents'] for x in r],'invalid',[x['invalid'] for x in r])
 print('heap',mem)
 for k,v in bench.items(): print('bench',k,v)

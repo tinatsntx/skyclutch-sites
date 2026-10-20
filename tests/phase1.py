@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     # pause
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); t0=gt(pg); pg.wait_for_timeout(700); t1=gt(pg)
     check('Esc pauses: match clock frozen',pg.is_visible('#pause') and t0==t1,(t0,t1))
-    check('pause card lists match status',len(pg.query_selector_all('#pInfo li'))==3)
+    check('pause card lists match status',len(pg.query_selector_all('#pInfo li')) in (3,4))  # a 4th chip names gentler bots (phase 3)
     shot(pg,'pause_desktop')
     pg.keyboard.down('KeyD'); pg.wait_for_timeout(200); pg.keyboard.up('KeyD')
     check('game keys ignored while paused',gt(pg)==t1)
